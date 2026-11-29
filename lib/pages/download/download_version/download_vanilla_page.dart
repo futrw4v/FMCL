@@ -1,38 +1,38 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:fmcl/constants.dart';
-import 'package:fmcl/storage/storage_service.dart';
+import 'package:fmcl/models/enums/minecraft_version_type.dart';
+import 'package:fmcl/models/enums/mod_loader_type.dart';
+import 'package:fmcl/models/game/minecraft_game.dart';
+import 'package:fmcl/storage/storage_service.dart' show StorageService;
 import 'package:fmcl/utils/download.dart';
 import 'package:fmcl/utils/extract_natives.dart';
 import 'package:fmcl/utils/log_util.dart';
 import 'package:fmcl/widgets/app_card.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:system_info2/system_info2.dart';
 
-class DownloadNeoForgePage extends StatefulWidget {
-  const DownloadNeoForgePage({
+class DownloadVanillaPage extends StatefulWidget {
+  const DownloadVanillaPage({
     super.key,
     required this.version,
     required this.url,
     required this.name,
-    required this.neoforgeVersion,
   });
 
   final String version;
   final String url;
   final String name;
-  final String neoforgeVersion;
 
   @override
-  DownloadNeoForgePageState createState() => DownloadNeoForgePageState();
+  DownloadVanillaPageState createState() => DownloadVanillaPageState();
 }
 
-class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
+class DownloadVanillaPageState extends State<DownloadVanillaPage> {
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
   double _progress = 0.0;
@@ -45,41 +45,18 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
   bool _downloadAsset = false;
   bool _extractedLwjglNativesPath = false;
   bool _extractedLwjglNatives = false;
-  bool _downloadNeoForge = false;
-  bool _extractNeoForgeInstallerStatus = false;
-  bool _parseNeoForgeInstallerJsonStatus = false;
-  bool _downloadNeoForgeLibrary = false;
-  bool _neoForgeInstalled = false;
   bool _writeConfig = false;
-
-  int _mem = 1;
-  String _name = '';
-
   String? assetIndexURL;
   String? clientURL;
   String? assetIndexId;
   List<String> librariesPath = [];
   List<String> librariesURL = [];
+  final List<String> _assetHash = [];
   List<String> lwjglNativeNames = [];
   List<String> lwjglNativePaths = [];
-  List<String> neoForgeLibrariesPath = [];
-  List<String> neoForgeLibrariesURL = [];
-  final List<String> _assetHash = [];
-  String _installerJson = '';
-
-  // NeoForge 额外的镜像替换规则
-  static const Map<String, String> _neoForgeMirrors = {
-    'https://maven.neoforged.net/releases/net/neoforged/forge':
-        'https://bmclapi2.bangbang93.com/maven/net/neoforged/forge',
-    'https://maven.neoforged.net/releases/net/neoforged/neoforge':
-        'https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge',
-  };
 
   // BMCLAPI 镜像
   String replaceWithMirror(String url) {
-    for (final entry in _neoForgeMirrors.entries) {
-      url = url.replaceAll(entry.key, entry.value);
-    }
     return url
         .replaceAll('piston-meta.mojang.com', 'bmclapi2.bangbang93.com')
         .replaceAll('piston-data.mojang.com', 'bmclapi2.bangbang93.com')
@@ -141,6 +118,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     final prefs = await SharedPreferences.getInstance();
     final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
     final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
+    
     final directory = Directory(
       '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}',
     );
@@ -158,7 +136,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     try {
       final file = File(jsonFilePath);
       if (!file.existsSync()) {
-        throw Exception('JSON文件不存在 $jsonFilePath');
+        throw Exception('JSON文件不存在: $jsonFilePath');
       }
       final jsonString = await file.readAsString();
       final jsonData = jsonDecode(jsonString);
@@ -194,8 +172,10 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
             }
           }
         }
-        await LogUtil.log('找到 ${librariesPath.length} 个库文件路径', level: 'INFO');
-        await LogUtil.log('找到 ${librariesURL.length} 个库文件URL', level: 'INFO');
+        await LogUtil.log(
+          '找到 ${librariesPath.length} 个库文件路径,找到 ${librariesURL.length} 个库文件URL',
+          level: 'INFO',
+        );
       }
       setState(() {
         _parseGameJson = true;
@@ -203,6 +183,10 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     } catch (e) {
       await _showNotification('解析JSON失败', e.toString());
       await LogUtil.log('解析JSON失败: $e', level: 'ERROR');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('解析JSON失败: $e')));
       setState(() {
         _parseGameJson = false;
       });
@@ -214,7 +198,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     try {
       final file = File(assetIndexPath);
       if (!file.existsSync()) {
-        throw Exception('资产索引文件不存在 $assetIndexPath');
+        throw Exception('资产索引文件不存在: $assetIndexPath');
       }
       final jsonString = await file.readAsString();
       final jsonData = jsonDecode(jsonString);
@@ -233,6 +217,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
         _parseAssetJson = true;
       });
     } catch (e) {
+      await _showNotification('解析资产索引失败', e.toString());
       await LogUtil.log('解析资产索引失败: $e', level: 'ERROR');
       setState(() {
         _parseAssetJson = false;
@@ -240,76 +225,113 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     }
   }
 
-  // 下载库文件
+  // 下载库
   Future<void> _downloadLibraries() async {
     if (librariesURL.isEmpty || librariesPath.isEmpty) {
-      await _showNotification('下载失败', '库文件列表为空');
-      await LogUtil.log('库文件列表为空', level: 'ERROR');
+      await _showNotification('库文件列表为空', '无法下载库文件');
+      await LogUtil.log('库文件列表为空,无法下载库文件', level: 'ERROR');
       return;
     }
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-    // 构建下载任务列表
+
+    final selectedFolder = StorageService.pathsConfig.selectedFolder;
+    final game = selectedFolder?.selectedGame;
+    final gamePath = p.join(selectedFolder!.path,game?.folderName);
+
     List<Map<String, String>> downloadTasks = [];
+    
     for (int i = 0; i < librariesURL.length; i++) {
-      final fullPath = '$gamePath/libraries/${librariesPath[i]}';
-      if (File(fullPath).existsSync()) continue;
-      final url = replaceWithMirror(librariesURL[i]);
-      downloadTasks.add({'url': url, 'path': fullPath});
+      final url = librariesURL[i];
+      final relativePath = librariesPath[i];
+      final fullPath = p.join(gamePath,'libraries',relativePath);
+          '$gamePath${Platform.pathSeparator}libraries${Platform.pathSeparator}$relativePath';
+      final file = File(fullPath);
+      if (!file.existsSync()) {
+        downloadTasks.add({'url': url, 'path': fullPath});
+      }
     }
+
     if (downloadTasks.isEmpty) {
-      await LogUtil.log('所有库文件已存在，无需下载', level: 'INFO');
+      await LogUtil.log('所有库文件已存在,无需下载', level: 'INFO');
       setState(() {
         _downloadLibrary = true;
       });
       return;
     }
-    await DownloadUtils.batchDownload(
+    final result = await DownloadUtils.batchDownload(
       tasks: downloadTasks,
       onProgress: (progress) {
         setState(() {
           _progress = progress;
         });
       },
+      fileType: '库文件',
     );
+    if (!result.success) {
+      await LogUtil.log(
+        '库文件下载完成,失败 ${result.failedList.length} 个',
+        level: 'WARNING',
+      );
+    }
     setState(() {
       _downloadLibrary = true;
+      _progress = 0;
     });
   }
 
   // 下载资源
   Future<void> _downloadAssets() async {
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-    // 构建下载任务列表
+    final gamePath = StorageService.pathsConfig.selectedFolderPath;
+    final versionPath = p.join(gamePath, 'versions', widget.name);
+    final assetsDir = p.join(gamePath, 'assets');
+    final librariesDir = p.join(gamePath, 'libraries');
+
     List<Map<String, String>> downloadTasks = [];
-    for (final hash in _assetHash) {
-      final prefix = hash.substring(0, 2);
-      final relativePath = '$prefix/$hash';
-      final fullPath = '$gamePath/assets/objects/$relativePath';
-      if (File(fullPath).existsSync()) continue;
-      final url = replaceWithMirror(
-        'https://resources.download.minecraft.net/$relativePath',
-      );
-      downloadTasks.add({'url': url, 'path': fullPath});
+    
+    for (int i = 0; i < _assetHash.length; i++) {
+      final hash = _assetHash[i];
+      final hashPrefix = hash.substring(0, 2);
+
+      final assetDir = p.join(assetsDir, 'objects', hashPrefix);
+      final assetPath = p.join(assetDir, hash);
+
+      final directory = Directory(assetDir);
+
+      if (!directory.existsSync()) {
+        directory.createSync(recursive: true);
+      }
+
+      final file = File(assetPath);
+      if (!file.existsSync()) {
+        final url = 'https://bmclapi2.bangbang93.com/assets/$hashPrefix/$hash';
+        downloadTasks.add({'url': url, 'path': assetPath});
+      }
     }
+
     if (downloadTasks.isEmpty) {
-      await LogUtil.log('所有资源文件已存在，无需下载', level: 'INFO');
+      await LogUtil.log('所有资源文件已存在,无需下载', level: 'INFO');
       setState(() {
         _downloadAsset = true;
       });
       return;
     }
-    await DownloadUtils.batchDownload(
+
+    final result = await DownloadUtils.batchDownload(
       tasks: downloadTasks,
       onProgress: (progress) {
         setState(() {
           _progress = progress;
         });
       },
+      fileType: '资源文件',
     );
+
+    if (!result.success) {
+      await LogUtil.log(
+        '资源文件下载完成,失败 ${result.failedList.length} 个',
+        level: 'WARNING',
+      );
+    }
+
     setState(() {
       _downloadAsset = true;
     });
@@ -325,7 +347,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     final file = File(jsonFilePath);
     if (!await file.exists()) {
       await LogUtil.log('版本JSON文件不存在: $jsonFilePath', level: 'ERROR');
-      await _showNotification('下载错误', '版本JSON文件不存在: $jsonFilePath');
+      await _showNotification('提取LWJGL本地库失败', '版本JSON文件不存在');
       setState(() {
         lwjglNativeNames = namesList;
         lwjglNativePaths = pathsList;
@@ -337,7 +359,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
       root = jsonDecode(await file.readAsString());
     } catch (e) {
       await LogUtil.log('JSON 解析失败: $e', level: 'ERROR');
-      await _showNotification('下载错误', 'JSON 解析失败: $e');
+      await _showNotification('提取LWJGL本地库失败', e.toString());
       setState(() {
         lwjglNativeNames = namesList;
         lwjglNativePaths = pathsList;
@@ -346,11 +368,11 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     }
     final libs = root is Map ? root['libraries'] : null;
     if (libs is! List) {
-      await LogUtil.log('JSON中没有libraries字段或格式错误', level: 'WARNING');
+      await LogUtil.log('JSON中没有libraries字段或格式错误', level: 'ERROR');
+      await _showNotification('提取LWJGL本地库失败', 'JSON中没有libraries字段或格式错误');
       setState(() {
         lwjglNativeNames = namesList;
         lwjglNativePaths = pathsList;
-        _extractedLwjglNativesPath = true;
       });
       return;
     }
@@ -363,7 +385,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
       final path = artifact['path'];
       if (path is! String || path.isEmpty) continue;
       final fileName = path.split('/').last;
-      // 检查是否为所需的LWJGL本地库文件
+      // 检查是否为所需的LWJGL库
       if ((fileName.startsWith('lwjgl-') && fileName.contains('-natives-')) ||
           (fileName.startsWith('lwjgl-freetype-') &&
               fileName.contains('-natives-')) ||
@@ -381,13 +403,10 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
         final fullPath =
             ('$gamePath${Platform.pathSeparator}libraries${Platform.pathSeparator}$nativePath');
         pathsList.add(fullPath);
-        await LogUtil.log(
-          '找到LWJGL本地库文件: $fileName, 路径: $fullPath',
-          level: 'INFO',
-        );
+        await LogUtil.log('找到LWJGL库: $fileName, 路径: $fullPath', level: 'INFO');
       }
     }
-    await LogUtil.log('总共找到${namesList.length}个LWJGL本地库文件', level: 'INFO');
+    await LogUtil.log('总共找到${namesList.length}个LWJGL本地库', level: 'INFO');
     setState(() {
       lwjglNativeNames = namesList;
       lwjglNativePaths = pathsList;
@@ -398,18 +417,17 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
   // 提取LWJGL Natives
   Future<void> _extractLwjglNatives() async {
     if (lwjglNativePaths.isEmpty || lwjglNativeNames.isEmpty) {
-      await LogUtil.log('没有找到LWJGL本地库文件, 跳过提取', level: 'WARNING');
+      await LogUtil.log('没有找到LWJGL本地库,跳过提取', level: 'WARNING');
       setState(() {
-        _extractedLwjglNatives = true;
+        _extractedLwjglNativesPath = true;
       });
       return;
     }
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-    final nativesDir =
-        '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}${Platform.pathSeparator}natives';
+    final gamePath = StorageService.pathsConfig.selectedFolderPath;
+
+    final nativesDir = p.join(gamePath, 'versions', widget.name, 'natives');
     final nativesDirObj = Directory(nativesDir);
+
     if (!await nativesDirObj.exists()) {
       await nativesDirObj.create(recursive: true);
       await LogUtil.log('创建natives目录: $nativesDir', level: 'INFO');
@@ -435,229 +453,22 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
           successCount++;
           extractedFiles.addAll(extracted);
           await LogUtil.log(
-            '成功提取 $fileName 共 ${extracted.length} 个文件',
+            '成功从 $fileName 提取了 ${extracted.length} 个文件',
             level: 'INFO',
           );
         }
       } catch (e) {
-        await LogUtil.log('提取 $fileName 时出现错误 $e', level: 'ERROR');
+        await LogUtil.log('提取 $fileName 时出错: $e', level: 'ERROR');
       }
     }
     await LogUtil.log(
-      '完成LWJGL本地库提取 共处理${lwjglNativePaths.length} 个文件 成功: $successCount',
+      '完成LWJGL本地库提取, 共处理 ${lwjglNativePaths.length} 个文件, 成功: $successCount',
       level: 'INFO',
     );
-    await LogUtil.log('提取的文件 ${extractedFiles.join(', ')}', level: 'INFO');
+    await LogUtil.log('提取的文件: ${extractedFiles.join(', ')}', level: 'INFO');
     setState(() {
       _extractedLwjglNatives = true;
     });
-  }
-
-  // 提取NeoForge
-  Future<void> _extractNeoForgeInstaller() async {
-    try {
-      // 读取JAR文件
-      final prefs = await SharedPreferences.getInstance();
-      final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-      final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-      final neoForgePath =
-          '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}${Platform.pathSeparator}neoforge-installer.jar';
-      final bytes = await File(neoForgePath).readAsBytes();
-      final archive = ZipDecoder().decodeBytes(bytes);
-      // 提取install_profile.json文件
-      for (final file in archive) {
-        if (file.name == 'install_profile.json') {
-          final content = file.content as List<int>;
-          _installerJson = utf8.decode(content);
-          // 保存到版本目录
-          final jsonFile = File(
-            '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}${Platform.pathSeparator}install_profile.json',
-          );
-          await jsonFile.writeAsBytes(content);
-          break;
-        }
-      }
-      if (_installerJson.isEmpty) {
-        throw Exception('无法从安装器中提取install_profile.json');
-      }
-    } catch (e) {
-      throw Exception('提取NeoForge安装器失败: $e');
-    }
-    setState(() {
-      _extractNeoForgeInstallerStatus = true;
-    });
-  }
-
-  // 解析NeoForge安装器JSON
-  Future<void> _parseNeoForgeInstallerJson() async {
-    neoForgeLibrariesURL.clear();
-    neoForgeLibrariesPath.clear();
-    if (_installerJson.isEmpty) return;
-    try {
-      final json = jsonDecode(_installerJson);
-      if (json['libraries'] != null && json['libraries'] is List) {
-        await LogUtil.log('找到NeoForge libraries,开始解析...', level: 'INFO');
-        for (var lib in json['libraries']) {
-          if (lib['downloads'] != null &&
-              lib['downloads']['artifact'] != null) {
-            final artifact = lib['downloads']['artifact'];
-            if (artifact['path'] != null) {
-              neoForgeLibrariesPath.add(artifact['path']);
-            }
-            if (artifact['url'] != null) {
-              String url = artifact['url'];
-              url = url.replaceAll(
-                'https://maven.neoforged.net/releases/net',
-                'https://bmclapi2.bangbang93.com/maven/net',
-              );
-              neoForgeLibrariesURL.add(url);
-            }
-          } else if (lib['name'] != null) {
-            final String mavenCoords = lib['name'];
-            try {
-              final parts = mavenCoords.split(':');
-              if (parts.length >= 3) {
-                final group = parts[0].replaceAll('.', '/');
-                final artifact = parts[1];
-                final version = parts[2];
-                final path = '$group/$artifact/$version/$artifact-$version.jar';
-                neoForgeLibrariesPath.add(path);
-                final url = 'https://bmclapi2.bangbang93.com/maven/$path';
-                neoForgeLibrariesURL.add(url);
-              }
-            } catch (e) {
-              await LogUtil.log(
-                '解析Maven坐标失败: $mavenCoords, 错误: $e',
-                level: 'ERROR',
-              );
-            }
-          }
-        }
-        librariesPath.addAll(neoForgeLibrariesPath);
-        librariesURL.addAll(neoForgeLibrariesURL);
-        await LogUtil.log(
-          '成功解析NeoForge libraries: ${neoForgeLibrariesURL.length}个',
-          level: 'INFO',
-        );
-      } else {
-        await LogUtil.log('未找到NeoForge libraries或格式不正确', level: 'ERROR');
-      }
-    } catch (e) {
-      await LogUtil.log('解析NeoForge安装器JSON失败: $e', level: 'ERROR');
-    }
-    setState(() {
-      _parseNeoForgeInstallerJsonStatus = true;
-    });
-  }
-
-  // 下载NeoForge库文件
-  Future<void> _downloadNeoForgeLibraries() async {
-    if (neoForgeLibrariesURL.isEmpty || neoForgeLibrariesPath.isEmpty) {
-      await LogUtil.log('NeoForge库文件列表为空', level: 'ERROR');
-      await _showNotification('下载失败', 'NeoForge库文件列表为空');
-      setState(() {
-        _downloadNeoForgeLibrary = true;
-      });
-      return;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-    // 构建下载任务列表
-    List<Map<String, String>> downloadTasks = [];
-    for (int i = 0; i < neoForgeLibrariesURL.length; i++) {
-      final fullPath = '$gamePath/libraries/${neoForgeLibrariesPath[i]}';
-      // 跳过已存在的文件
-      if (File(fullPath).existsSync()) continue;
-      final url = replaceWithMirror(neoForgeLibrariesURL[i]);
-      downloadTasks.add({'url': url, 'path': fullPath});
-    }
-    if (downloadTasks.isEmpty) {
-      await LogUtil.log('所有NeoForge库文件已存在, 无需下载', level: 'INFO');
-      setState(() {
-        _downloadNeoForgeLibrary = true;
-      });
-      return;
-    }
-    await DownloadUtils.batchDownload(
-      tasks: downloadTasks,
-      onProgress: (progress) {
-        setState(() {
-          _progress = progress;
-        });
-      },
-    );
-    setState(() {
-      _downloadNeoForgeLibrary = true;
-    });
-  }
-
-  // 执行NeoForge安装器
-  Future<void> _executeNeoForgeInstaller() async {
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-    final installerPath =
-        '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}${Platform.pathSeparator}neoforge-installer.jar';
-    final neoForgeJson =
-        '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}neoforge-${widget.neoforgeVersion}${Platform.pathSeparator}neoforge-${widget.neoforgeVersion}.json';
-    await LogUtil.log('开始执行NeoForge安装器: $installerPath', level: 'INFO');
-    final result = await Process.run('java', [
-      '-jar',
-      installerPath,
-      '--installClient',
-      gamePath,
-    ]);
-    if (result.stderr.toString().isNotEmpty) {
-      for (var line in result.stderr.toString().split('\n')) {
-        if (line.trim().isNotEmpty) {
-          await LogUtil.log('[NEOFORGE INSTALLER] $line', level: 'ERROR');
-        }
-      }
-    }
-    final code = result.exitCode;
-    await LogUtil.log('NeoForge安装器退出码: $code', level: 'INFO');
-    if (code != 0) {
-      throw Exception('NeoForge安装器执行失败退出码: $code');
-    }
-    await LogUtil.log('NeoForge安装器执行成功', level: 'INFO');
-    await LogUtil.log(
-      '移动$neoForgeJson 配置文件到 $gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}${Platform.pathSeparator}NeoForge.json',
-      level: 'INFO',
-    );
-    await _moveFile(
-      neoForgeJson,
-      '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}${Platform.pathSeparator}NeoForge.json',
-    );
-    setState(() {
-      _neoForgeInstalled = true;
-    });
-  }
-
-  // 移动文件
-  Future<void> _moveFile(String sourcePath, String destinationPath) async {
-    try {
-      final sourceFile = File(sourcePath);
-      // 确保源文件存在
-      if (!await sourceFile.exists()) {
-        throw Exception('源文件不存在: $sourcePath');
-      }
-      final destinationDir = Directory(
-        destinationPath.substring(
-          0,
-          destinationPath.lastIndexOf(Platform.pathSeparator),
-        ),
-      );
-      if (!await destinationDir.exists()) {
-        await destinationDir.create(recursive: true);
-      }
-      // 移动文件
-      await sourceFile.rename(destinationPath);
-      await LogUtil.log('文件已成功移动到: $destinationPath', level: 'INFO');
-    } catch (e) {
-      await LogUtil.log('移动文件时发生错误: $e', level: 'ERROR');
-      await _showNotification('移动文件时发生错误', e.toString());
-    }
   }
 
   // 文件下载
@@ -699,34 +510,40 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
     if (bytes > (1024 * 1024 * 1024 * 1024) && bytes % 16384 == 0) {
       bytes = bytes ~/ 16384;
     }
-    final physicalMemory = bytes ~/ (1024 * 1024);
-    setState(() {
-      _mem = physicalMemory;
-    });
   }
 
   // 游戏配置文件创建
   Future<void> _writeGameConfig() async {
-    final prefs = await SharedPreferences.getInstance();
-    _name = StorageService.pathsConfig.selectedFolderPath;
-    List<String> gameList = prefs.getStringList('Game_$_name') ?? [];
-    // 默认配置
-    List<String> defaultConfig = [
-      '${_mem ~/ 2}',
-      '0',
-      '854',
-      '480',
-      'NeoForge',
-      '',
-    ];
-    final key = 'Config_${_name}_${widget.name}';
-    await prefs.setStringList(key, defaultConfig);
-    gameList.add(widget.name);
-    await prefs.setStringList('Game_$_name', gameList);
-    await LogUtil.log(
-      '已将 ${widget.name} 添加到游戏列表 当前列表: $gameList',
+    final currentFolder = StorageService.pathsConfig.selectedFolder;
+
+    if (currentFolder == null) return;
+
+    final newGame = MinecraftGame(
+      id: widget.name,
+      folderName: widget.name,
+      parentFolderPath: currentFolder.path,
+      type: MinecraftVersionType.release,
+      modLoaderType: ModLoaderType.vanilla,
+      assetsIndexId: assetIndexId ?? '',
+      label: widget.name,
+    );
+
+    final updatedVersions = [...currentFolder.versions, newGame];
+    final updatedFolder = currentFolder.copyWith(versions: updatedVersions);
+
+    final updatedPaths = StorageService.pathsConfig.paths.map((folder) {
+      return folder.path == currentFolder.path ? updatedFolder : folder;
+    }).toList();
+
+    await StorageService.pathsJson.update(
+      StorageService.pathsConfig.copyWith(paths: updatedPaths),
+    );
+
+    LogUtil.log(
+      '已将 ${widget.name} 添加到游戏列表,当前列表: $updatedVersions',
       level: 'INFO',
     );
+
     setState(() {
       _writeConfig = true;
     });
@@ -742,29 +559,33 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
 
   // 下载逻辑
   Future<void> _startDownload() async {
-    LogUtil.log('开始下载 ${widget.name} NeoForge', level: 'INFO');
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-    final versionPath =
-        '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}';
+    final gamePath = StorageService.pathsConfig.selectedFolderPath;
+
+    if (gamePath.isEmpty) {
+      LogUtil.log('未选择游戏路径，无法开始下载', level: 'ERROR');
+      return;
+    }
+
+    final versionPath = p.join(gamePath, 'versions', widget.name);
+    final versionJsonPath = p.join(versionPath, '${widget.name}.json');
+    final clientJarPath = p.join(versionPath, '${widget.name}.jar');
+
     final gameJsonURL = replaceWithMirror(widget.url);
-    final neoForgeURL =
-        'https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/${widget.neoforgeVersion}/neoforge-${widget.neoforgeVersion}-installer.jar';
+
     try {
-      await LogUtil.log('开始下载${widget.name} 版本', level: 'INFO');
+      await LogUtil.log('开始下载 ${widget.name} 版本', level: 'INFO');
       await _showNotification(
         '开始下载',
-        '正在下载 ${widget.name} 版本\n你可以将启动器置于后台, 安装完成将有通知提醒',
+        '正在下载 ${widget.name} 版本\n你可以将启动器置于后台,安装完成将有通知提醒',
       );
+
       // 创建文件夹
       await _createGameDirectories();
+
       // 下载版本json
       try {
-        await _downloadFile(
-          '$versionPath${Platform.pathSeparator}${widget.name}.json',
-          gameJsonURL,
-        );
+        await _downloadFile(versionJsonPath, gameJsonURL);
+
         setState(() {
           _downloadJson = true;
         });
@@ -781,12 +602,11 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
       await parseGameJson(
         '$versionPath${Platform.pathSeparator}${widget.name}.json',
       );
-      // 下载资产索引文件
+      // 下载资源索引文件
       if (assetIndexURL != null) {
-        final assetIndexDir =
-            '$gamePath${Platform.pathSeparator}assets${Platform.pathSeparator}indexes';
-        final assetIndexPath =
-            '$assetIndexDir${Platform.pathSeparator}$assetIndexId.json';
+        final assetIndexDir = p.join(gamePath, 'assets', 'indexes');
+        final assetIndexPath = p.join(assetIndexDir, '$assetIndexId.json');
+
         try {
           await _downloadFile(
             '$gamePath${Platform.pathSeparator}assets${Platform.pathSeparator}indexes${Platform.pathSeparator}$assetIndexId.json',
@@ -803,14 +623,14 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
           });
           return;
         }
-        // 解析资源索引
+
+        // 解析资产索引
         await parseAssetIndex(assetIndexPath);
+
         // 下载客户端
         try {
-          await _downloadFile(
-            '$versionPath${Platform.pathSeparator}${widget.name}.jar',
-            clientURL,
-          );
+          await _downloadFile(clientJarPath, clientURL);
+
           setState(() {
             _downloadClient = true;
           });
@@ -822,45 +642,25 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
           });
           return;
         }
+
         // 下载库文件
         await _downloadLibraries();
-        // 下载资源
+
+        // 下载游戏资源
         await _downloadAssets();
+
         // 提取LWJGL本地库路径
         await _extractLwjglNativeLibrariesPath(
           '$versionPath${Platform.pathSeparator}${widget.name}.json',
           gamePath,
         );
+
         // 提取LWJGL Natives
         await _extractLwjglNatives();
-        // 下载NeoForge安装器
-        LogUtil.log('开始下载 $versionPath,$neoForgeURL', level: 'INFO');
-        try {
-          await _downloadFile(
-            '$versionPath${Platform.pathSeparator}neoforge-installer.jar',
-            neoForgeURL,
-          );
-          setState(() {
-            _downloadNeoForge = true;
-          });
-        } catch (e) {
-          setState(() {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('下载NeoForge失败: $e')));
-          });
-          return;
-        }
-        // 提取NeoForge安装器
-        await _extractNeoForgeInstaller();
-        // 解析NeoForge安装器JSON
-        await _parseNeoForgeInstallerJson();
-        // 下载NeoForge库文件
-        await _downloadNeoForgeLibraries();
-        // 执行NeoForge安装器
-        await _executeNeoForgeInstaller();
+
         // 写入游戏配置文件
         await _writeGameConfig();
+
         // 完成通知
         await _showNotification('完成下载', '点击查看详细');
       }
@@ -877,9 +677,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          '正在下载${widget.version} + NeoForge ${widget.neoforgeVersion}',
-        ),
+        title: const Text('正在下载原版游戏'),
         automaticallyImplyLeading: false,
       ),
       body: ListView(
@@ -904,7 +702,7 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
                     : const CircularProgressIndicator(),
               ),
             ),
-            if (_parseGameJson) ...[
+            if (_parseAssetJson) ...[
               AppCard(
                 child: ListTile(
                   title: const Text('正在下载资源Json'),
@@ -1024,81 +822,9 @@ class DownloadNeoForgePageState extends State<DownloadNeoForgePage> {
           if (_extractedLwjglNatives) ...[
             AppCard(
               child: ListTile(
-                title: const Text('正在下载NeoForge'),
-                subtitle: Text(_downloadNeoForge ? '下载完成' : '下载中...'),
-                trailing: _downloadNeoForge
-                    ? const Icon(Icons.check)
-                    : const CircularProgressIndicator(),
-              ),
-            ),
-          ],
-          if (_downloadNeoForge) ...[
-            AppCard(
-              child: ListTile(
-                title: const Text('正在解压NeoForge安装列表'),
-                subtitle: Text(
-                  _extractNeoForgeInstallerStatus ? '解压完成' : '解压中...',
-                ),
-                trailing: _extractNeoForgeInstallerStatus
-                    ? const Icon(Icons.check)
-                    : const CircularProgressIndicator(),
-              ),
-            ),
-          ],
-          if (_extractNeoForgeInstallerStatus) ...[
-            AppCard(
-              child: ListTile(
-                title: const Text('正在解析NeoForge Json'),
-                subtitle: Text(
-                  _parseNeoForgeInstallerJsonStatus ? '解析完成' : '解析中...',
-                ),
-                trailing: _parseNeoForgeInstallerJsonStatus
-                    ? const Icon(Icons.check)
-                    : const CircularProgressIndicator(),
-              ),
-            ),
-          ],
-          if (_parseNeoForgeInstallerJsonStatus) ...[
-            AppCard(
-              child: Column(
-                children: [
-                  ListTile(
-                    title: const Text('正在下载NeoForge库文件'),
-                    subtitle: Text(
-                      _downloadNeoForgeLibrary
-                          ? '下载完成'
-                          : '下载中... 已下载${(_progress * 100).toStringAsFixed(2)}%',
-                    ),
-                    trailing: _downloadNeoForgeLibrary
-                        ? const Icon(Icons.check)
-                        : const CircularProgressIndicator(),
-                  ),
-                  if (!_downloadNeoForgeLibrary)
-                    Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: LinearProgressIndicator(value: _progress),
-                    ),
-                ],
-              ),
-            ),
-          ],
-          if (_downloadNeoForgeLibrary) ...[
-            AppCard(
-              child: ListTile(
-                title: const Text('正在安装NeoForge'),
-                subtitle: Text(_neoForgeInstalled ? '安装完成' : '安装中...'),
-                trailing: _neoForgeInstalled
-                    ? const Icon(Icons.check)
-                    : const CircularProgressIndicator(),
-              ),
-            ),
-          ],
-          if (_neoForgeInstalled) ...[
-            AppCard(
-              child: ListTile(
                 title: const Text('正在写入配置文件'),
-                subtitle: Text(_neoForgeInstalled ? '写入完成' : '写入中...'),
-                trailing: _neoForgeInstalled
+                subtitle: Text(_writeConfig ? '写入完成' : '写入中...'),
+                trailing: _writeConfig
                     ? const Icon(Icons.check)
                     : const CircularProgressIndicator(),
               ),

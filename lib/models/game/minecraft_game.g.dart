@@ -10,6 +10,7 @@ _MinecraftGame _$MinecraftGameFromJson(Map<String, dynamic> json) =>
     _MinecraftGame(
       label: json['label'] as String,
       id: json['id'] as String,
+      parentFolderPath: json['parentFolderPath'],
       folderName: json['folderName'] as String,
       type: $enumDecode(_$MinecraftVersionTypeEnumMap, json['type']),
       modLoaderType: $enumDecode(_$ModLoaderTypeEnumMap, json['modLoaderType']),
@@ -23,6 +24,7 @@ Map<String, dynamic> _$MinecraftGameToJson(_MinecraftGame instance) =>
     <String, dynamic>{
       'label': instance.label,
       'id': instance.id,
+      'parentFolderPath': instance.parentFolderPath,
       'folderName': instance.folderName,
       'type': _$MinecraftVersionTypeEnumMap[instance.type]!,
       'modLoaderType': _$ModLoaderTypeEnumMap[instance.modLoaderType]!,
