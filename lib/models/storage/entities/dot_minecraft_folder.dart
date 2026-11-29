@@ -58,7 +58,7 @@ abstract class DotMinecraftFolder with _$DotMinecraftFolder {
   }
 
   /// 获取当前文件夹下所选的版本
-  MinecraftGame? get selectedFolder =>
+  MinecraftGame? get selectedGame =>
       getVersionByFolderName(selectedVersionFolderName);
 
   factory DotMinecraftFolder.fromJson(Map<String, dynamic> json) =>

@@ -118,6 +118,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     final prefs = await SharedPreferences.getInstance();
     final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
     final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
+    
     final directory = Directory(
       '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}',
     );
@@ -231,20 +232,24 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       await LogUtil.log('库文件列表为空,无法下载库文件', level: 'ERROR');
       return;
     }
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
+
+    final selectedFolder = StorageService.pathsConfig.selectedFolder;
+    final game = selectedFolder?.selectedGame;
+    final gamePath = p.join(selectedFolder!.path,game?.folderName);
+
     List<Map<String, String>> downloadTasks = [];
+    
     for (int i = 0; i < librariesURL.length; i++) {
       final url = librariesURL[i];
       final relativePath = librariesPath[i];
-      final fullPath =
+      final fullPath = p.join(gamePath,'libraries',relativePath);
           '$gamePath${Platform.pathSeparator}libraries${Platform.pathSeparator}$relativePath';
       final file = File(fullPath);
       if (!file.existsSync()) {
         downloadTasks.add({'url': url, 'path': fullPath});
       }
     }
+
     if (downloadTasks.isEmpty) {
       await LogUtil.log('所有库文件已存在,无需下载', level: 'INFO');
       setState(() {
@@ -560,6 +565,8 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     }
 
     final versionPath = p.join(gamePath, 'versions', widget.name);
+    final versionJsonPath = p.join(versionPath, '${widget.name}.json');
+    final clientJarPath = p.join(versionPath, '${widget.name}.jar');
 
     final gameJsonURL = replaceWithMirror(widget.url);
 
@@ -569,14 +576,14 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
         '开始下载',
         '正在下载 ${widget.name} 版本\n你可以将启动器置于后台,安装完成将有通知提醒',
       );
+
       // 创建文件夹
       await _createGameDirectories();
+
       // 下载版本json
       try {
-        await _downloadFile(
-          '$versionPath${Platform.pathSeparator}${widget.name}.json',
-          gameJsonURL,
-        );
+        await _downloadFile(versionJsonPath, gameJsonURL);
+
         setState(() {
           _downloadJson = true;
         });
@@ -595,10 +602,9 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       );
       // 下载资源索引文件
       if (assetIndexURL != null) {
-        final assetIndexDir =
-            '$gamePath${Platform.pathSeparator}assets${Platform.pathSeparator}indexes';
-        final assetIndexPath =
-            '$assetIndexDir${Platform.pathSeparator}$assetIndexId.json';
+        final assetIndexDir = p.join(gamePath, 'assets', 'indexes');
+        final assetIndexPath = p.join(assetIndexDir, '$assetIndexId.json');
+
         try {
           await _downloadFile(
             '$gamePath${Platform.pathSeparator}assets${Platform.pathSeparator}indexes${Platform.pathSeparator}$assetIndexId.json',
@@ -615,14 +621,14 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
           });
           return;
         }
+
         // 解析资产索引
         await parseAssetIndex(assetIndexPath);
+
         // 下载客户端
         try {
-          await _downloadFile(
-            '$versionPath${Platform.pathSeparator}${widget.name}.jar',
-            clientURL,
-          );
+          await _downloadFile(clientJarPath, clientURL);
+
           setState(() {
             _downloadClient = true;
           });
@@ -634,19 +640,25 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
           });
           return;
         }
+
         // 下载库文件
         await _downloadLibraries();
+
         // 下载游戏资源
         await _downloadAssets();
+
         // 提取LWJGL本地库路径
         await _extractLwjglNativeLibrariesPath(
           '$versionPath${Platform.pathSeparator}${widget.name}.json',
           gamePath,
         );
+
         // 提取LWJGL Natives
         await _extractLwjglNatives();
+
         // 写入游戏配置文件
         await _writeGameConfig();
+
         // 完成通知
         await _showNotification('完成下载', '点击查看详细');
       }

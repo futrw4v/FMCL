@@ -122,12 +122,9 @@ Future<void> vanillaLauncher({
 
   final assetIndex = await getAssetIndex(jsonPath) ?? '';
 
-  final selectedAccount = StorageService.accountsConfig.selectedAccount;
-
-  if (selectedAccount == null) {
-    LogUtil.log('未选择登录账号，无法启动', level: 'ERROR');
-    return;
-  }
+  // TODO
+  // final selectedAccount = StorageService.accountsConfig.selectedAccount;
+  final selectedAccount = Account.offline('Test', 'Test', '');
   final java = JavaService.javaSelectedPath;
 
   // TODO: Java
@@ -222,8 +219,10 @@ Future<void> vanillaLauncher({
   onProgress?.call('游戏启动完成');
 
   out.stdout.listen((_) {});
-  out.stderr.listen((_) {});
 
+  out.stderr.transform(utf8.decoder).listen((data) {
+    LogUtil.log('[Minecraft] $data', level: 'ERROR');
+  });
   out.exitCode.then((code) {
     LogUtil.log('游戏进程已退出，退出码: $code', level: 'INFO');
   });
