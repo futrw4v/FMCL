@@ -1,16 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:fmcl/constants.dart';
-import 'package:fmcl/utils/dio_client.dart';
-import 'package:fmcl/utils/slide_page_route.dart';
 import 'package:fmcl/models/game/minecraft_version.dart';
-import 'package:fmcl/widgets/app_card.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:math';
-
-import 'package:fmcl/utils/log_util.dart';
-import 'package:fmcl/pages/download/download_version/loader/download_vanilla_page.dart';
-import 'package:fmcl/pages/download/download_version/loader/download_fabric_page.dart';
-import 'package:fmcl/pages/download/download_version/loader/download_neoforge_page.dart';
+import 'package:fmcl/pages/download/download_version/download_vanilla_page.dart';
+import 'package:fmcl/storage/storage_service.dart';
+import 'package:fmcl/utils/slide_page_route.dart';
 
 class DownloadGamePage extends StatefulWidget {
   const DownloadGamePage({super.key, required this.version});
@@ -21,9 +15,6 @@ class DownloadGamePage extends StatefulWidget {
   DownloadGamePageState createState() => DownloadGamePageState();
 }
 
-///
-/// TODO: Forge support
-///
 class DownloadGamePageState extends State<DownloadGamePage> {
   String _versionFolderName = '';
   late final TextEditingController _versionFolderController;
@@ -34,17 +25,6 @@ class DownloadGamePageState extends State<DownloadGamePage> {
 
   String _selectedLoader = 'Vanilla';
   List<String> _versionList = [];
-  List<String> _fabricVersionList = [];
-  final List<bool> _fabricStableList = [];
-  List<dynamic> _fabricJson = [];
-
-  bool _showUnstable = false;
-  String _selectedFabricVersion = '';
-  Map<String, dynamic>? _selectedFabricLoader;
-  List<String> _neoForgeStableVersions = [];
-  List<String> _neoforgeBetaVersions = [];
-  String _selectedNeoForgeVersion = '';
-  bool _showNeoForgeUnstable = false;
 
   @override
   void initState() {
@@ -61,8 +41,6 @@ class DownloadGamePageState extends State<DownloadGamePage> {
     });
 
     _loadVersionList();
-    _loadFabricList();
-    _loadNeoForgeList();
   }
 
   @override
@@ -155,115 +133,6 @@ class DownloadGamePageState extends State<DownloadGamePage> {
                 ],
               ),
             ),
-
-            if (_selectedLoader == 'Fabric') ...[
-              SwitchListTile(
-                title: Text(
-                  '显示不稳定版本',
-                  style: Theme.of(context).textTheme.bodyMedium, // 统一字体
-                ),
-                value: _showUnstable,
-                onChanged: (value) {
-                  setState(() {
-                    _showUnstable = value;
-                  });
-                },
-              ),
-
-              if (_showUnstable)
-                // 分割线
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: kDefaultPadding / 2),
-                  child: Divider(height: 1),
-                ),
-
-              ..._fabricVersionList
-                  .where(
-                    (version) =>
-                        _showUnstable ||
-                        _fabricStableList[_fabricVersionList.indexOf(version)],
-                  )
-                  .map(
-                    (version) => AppCard(
-                      child: ListTile(
-                        title: Text(version),
-                        subtitle:
-                            _fabricStableList[_fabricVersionList.indexOf(
-                              version,
-                            )]
-                            ? const Text('稳定版')
-                            : const Text('测试版'),
-                        onTap: () {
-                          final index = _fabricVersionList.indexOf(version);
-                          setState(() {
-                            _selectedFabricVersion = version;
-                            _selectedFabricLoader =
-                                _fabricJson[index]; // 保存对应的完整JSON对象
-                          });
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('已选择Fabric版本: $version')),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-            ],
-            if (_selectedLoader == 'NeoForge') ...[
-              SwitchListTile(
-                title: Text(
-                  '显示测试版',
-                  style: Theme.of(context).textTheme.bodyMedium, // 统一字体
-                ),
-                value: _showNeoForgeUnstable,
-                onChanged: (value) {
-                  setState(() {
-                    _showNeoForgeUnstable = value;
-                  });
-                },
-              ),
-
-              if (_showNeoForgeUnstable)
-                // 分割线
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: kDefaultPadding / 2),
-                  child: Divider(height: 1),
-                ),
-
-              ..._neoForgeStableVersions.map(
-                (version) => AppCard(
-                  child: ListTile(
-                    title: Text(version),
-                    subtitle: Text('稳定版'),
-                    onTap: () {
-                      setState(() {
-                        _selectedNeoForgeVersion = version;
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('已选择NeoForge版本: $version')),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              if (_showNeoForgeUnstable) ...[
-                ..._neoforgeBetaVersions.map(
-                  (version) => AppCard(
-                    child: ListTile(
-                      title: Text(version),
-                      subtitle: Text('测试版'),
-                      onTap: () {
-                        setState(() {
-                          _selectedNeoForgeVersion = version;
-                        });
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('已选择NeoForge版本: $version')),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ],
           ],
         ),
       ),
@@ -288,46 +157,6 @@ class DownloadGamePageState extends State<DownloadGamePage> {
                 ),
               );
               break;
-
-            case "Fabric":
-              if (_selectedFabricVersion.isEmpty) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('请先选择Fabric版本')));
-                return;
-              }
-              Navigator.push(
-                context,
-                SlidePageRoute(
-                  page: DownloadFabricPage(
-                    version: widget.version.id,
-                    url: widget.version.url,
-                    name: _versionFolderName,
-                    fabricVersion: _selectedFabricVersion,
-                    fabricLoader: _selectedFabricLoader,
-                  ),
-                ),
-              );
-              break;
-
-            case "NeoForge":
-              if (_selectedNeoForgeVersion.isEmpty) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('请先选择NeoForge版本')));
-                return;
-              }
-              Navigator.push(
-                context,
-                SlidePageRoute(
-                  page: DownloadNeoForgePage(
-                    version: widget.version.id,
-                    url: widget.version.url,
-                    name: _versionFolderName,
-                    neoforgeVersion: _selectedNeoForgeVersion,
-                  ),
-                ),
-              );
           }
         },
         child: const Icon(Icons.download),
@@ -338,129 +167,18 @@ class DownloadGamePageState extends State<DownloadGamePage> {
   static final List<DropdownMenuItem<String>> modLoadersDropdownMenuItems =
       const [
         DropdownMenuItem<String>(value: 'Vanilla', child: Text('不安装模组加载器')),
-        DropdownMenuItem<String>(value: 'Fabric', child: Text('Fabric')),
-        DropdownMenuItem<String>(value: 'NeoForge', child: Text('NeoForge')),
       ];
-
-  int _compareVersions(String versionA, String versionB) {
-    String cleanA = versionA.replaceAll('-beta', '');
-    String cleanB = versionB.replaceAll('-beta', '');
-    List<int> partsA = cleanA.split('.').map(int.parse).toList();
-    List<int> partsB = cleanB.split('.').map(int.parse).toList();
-    for (int i = 0; i < max(partsA.length, partsB.length); i++) {
-      int partA = i < partsA.length ? partsA[i] : 0;
-      int partB = i < partsB.length ? partsB[i] : 0;
-      if (partA != partB) {
-        return partA.compareTo(partB);
-      }
-    }
-    return 0;
-  }
 
   // 读取版本列表
   Future<void> _loadVersionList() async {
-    final prefs = await SharedPreferences.getInstance();
-    final selectedPath = prefs.getString('SelectedPath') ?? '';
-    final gameList = prefs.getStringList('Game_$selectedPath') ?? [];
+    final selectedPath = StorageService.pathsConfig.selectedFolder!;
+    final gameList = selectedPath.versions;
 
     if (!mounted) return;
 
     setState(() {
-      _versionList = gameList;
+      _versionList = gameList.map((game) => game.folderName).toList();
       _isFormValid = _formKey.currentState?.validate() ?? false;
     });
-  }
-
-  // 读取Fabric版本列表
-  Future<void> _loadFabricList() async {
-    LogUtil.log('加载${widget.version.id} Fabric版本列表', level: 'INFO');
-
-    try {
-      // 请求BMCLAPI Fabric
-      final response = await DioClient().dio.get(
-        'https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/${widget.version.id}',
-      );
-      if (response.statusCode == 200) {
-        List<dynamic> loaderData = response.data;
-        List<String> versions = [];
-        for (var loader in loaderData) {
-          if (loader['loader'] != null && loader['loader']['version'] != null) {
-            versions.add(loader['loader']['version']);
-            bool isStable = loader['loader']['stable'] ?? false;
-            _fabricStableList.add(isStable);
-          }
-        }
-
-        if (!mounted) return;
-
-        setState(() {
-          _fabricVersionList = versions;
-          _fabricJson = loaderData;
-        });
-      }
-    } catch (e) {
-      LogUtil.log('请求出错: $e', level: 'ERROR');
-    }
-  }
-
-  // 加载NeoForge
-  Future<void> _loadNeoForgeList() async {
-    LogUtil.log('加载${widget.version.id} NeoForge版本列表', level: 'INFO');
-
-    try {
-      final response = await DioClient().dio.get(
-        'https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml',
-      );
-      if (response.statusCode == 200) {
-        // 解析XML数据
-        final xmlString = response.data.toString();
-        List<String> stableVersions = [];
-        List<String> betaVersions = [];
-        RegExp versionRegExp = RegExp(r'<version>([^<]+)</version>');
-        final matches = versionRegExp.allMatches(xmlString);
-        for (var match in matches) {
-          String version = match.group(1) ?? '';
-          if (version.isNotEmpty) {
-            if (version.contains('-beta')) {
-              betaVersions.add(version);
-            } else {
-              stableVersions.add(version);
-            }
-          }
-        }
-        // 获取版本前缀
-        String mcVersionPrefix = '';
-        try {
-          if (widget.version.id.startsWith('1.')) {
-            String versionWithoutPrefix = widget.version.id.substring(2);
-            mcVersionPrefix = versionWithoutPrefix;
-          }
-        } catch (e) {
-          LogUtil.log('版本号解析错误: $e', level: 'ERROR');
-        }
-
-        // 过滤版本
-        if (mcVersionPrefix.isNotEmpty) {
-          stableVersions = stableVersions
-              .where((v) => v.startsWith(mcVersionPrefix))
-              .toList();
-          betaVersions = betaVersions
-              .where((v) => v.startsWith(mcVersionPrefix))
-              .toList();
-        }
-        // 按版本号排序
-        stableVersions.sort((a, b) => _compareVersions(b, a));
-        betaVersions.sort((a, b) => _compareVersions(b, a));
-
-        if (!mounted) return;
-
-        setState(() {
-          _neoForgeStableVersions = stableVersions;
-          _neoforgeBetaVersions = betaVersions;
-        });
-      }
-    } catch (e) {
-      LogUtil.log('请求出错: $e', level: 'ERROR');
-    }
   }
 }

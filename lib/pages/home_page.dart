@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:fmcl/models/storage/configs/minecraft_folders_config.dart';
+import 'package:fmcl/pages/home/play_page.dart';
+import 'package:fmcl/pages/home/version_page.dart';
+import 'package:fmcl/storage/json_storage.dart';
 import 'package:fmcl/utils/slide_page_route.dart';
 import 'package:fmcl/widgets/app_card.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:fmcl/pages/home/account_page.dart';
-import 'package:fmcl/pages/home/version_page.dart';
-import 'package:fmcl/pages/home/management_page.dart';
-import 'package:fmcl/pages/home/play_page.dart';
+import 'package:provider/provider.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -17,50 +16,13 @@ class HomePage extends StatefulWidget {
 
 class HomePageState extends State<HomePage> {
   String _selectedAccountName = '未知账号';
-  String _selectedAccountType = '3';
   String _selectedGame = '未知版本';
-  String _selectedPath = '未知文件夹';
-  String? _gameVersion;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadGameInfo();
-  }
-
-  // 读取游戏信息
-  Future<void> _loadGameInfo() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _selectedAccountName = prefs.getString('SelectedAccountName') ?? '未选择账号';
-      _selectedAccountType = prefs.getString('SelectedAccountType') ?? '4';
-      _selectedGame = prefs.getString('SelectedGame') ?? '未选择版本';
-      _selectedPath = prefs.getString('SelectedPath') ?? '未选择文件夹';
-      _gameVersion = '选择的文件夹:$_selectedPath\n选择的版本:$_selectedGame ';
-    });
-  }
-
-  // 登录模式
-  String _getLoginModeText(String loginMode) {
-    switch (loginMode) {
-      case '0':
-        return '离线登录';
-      case '1':
-        return '正版登录';
-      case '2':
-        return '外置登录';
-      case '3':
-        return '未知类型';
-      case '4':
-        return '未选择账号';
-      default:
-        return '未知类型';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    _loadGameInfo();
+    final pathsStorage = context.watch<JsonStorage<MinecraftFoldersConfig>>();
+    final pathsConfig = pathsStorage.data;
+
     return Scaffold(
       appBar: AppBar(),
       body: Center(
@@ -69,50 +31,14 @@ class HomePageState extends State<HomePage> {
             AppCard(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: ListTile(
-                title: Text('\n当前账号'),
-                subtitle: Text(
-                  '[${_getLoginModeText(_selectedAccountType)}]$_selectedAccountName\n',
-                ),
-                leading: const Icon(Icons.account_circle),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    SlidePageRoute(page: const AccountPage()),
-                  );
-                },
-              ),
-            ),
-            AppCard(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: ListTile(
-                title: Text('\n当前版本'),
-                subtitle: Text('$_gameVersion\n'),
+                title: Text('当前文件夹'),
+                subtitle: Text(pathsConfig.selectedFolderPath),
                 leading: const Icon(Icons.view_list),
                 onTap: () {
                   Navigator.push(
                     context,
                     SlidePageRoute(page: const VersionPage()),
                   );
-                },
-              ),
-            ),
-            AppCard(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: ListTile(
-                title: Text('\n 版本设置 \n'),
-                leading: const Icon(Icons.tune),
-                onTap: () {
-                  if (_selectedGame == '未选择版本') {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('请先选择游戏版本')));
-                    return;
-                  } else {
-                    Navigator.push(
-                      context,
-                      SlidePageRoute(page: const ManagementPage()),
-                    );
-                  }
                 },
               ),
             ),

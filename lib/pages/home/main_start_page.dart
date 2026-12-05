@@ -3,7 +3,6 @@ import 'package:fmcl/constants.dart';
 import 'package:fmcl/java/java_service.dart';
 import 'package:fmcl/pages/download_page.dart';
 import 'package:fmcl/pages/home_page.dart' show HomePage;
-import 'package:fmcl/pages/online_page.dart';
 import 'package:fmcl/pages/setting_page.dart';
 import 'package:lazy_load_indexed_stack/lazy_load_indexed_stack.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,7 +24,6 @@ class MainStartPageState extends State<MainStartPage>
   // 使页面仅被初始化一次
   final List<Widget> _mainPages = const [
     HomePage(),
-    OnlinePage(),
     DownloadPage(),
     SettingPage(),
   ];
@@ -119,10 +117,6 @@ class MainStartPageState extends State<MainStartPage>
                   NavigationRailDestination(
                     icon: Icon(Icons.play_arrow),
                     label: Text('启动'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.hub),
-                    label: Text('联机'),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.download),

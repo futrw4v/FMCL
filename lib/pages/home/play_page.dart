@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:fmcl/utils/log_util.dart';
-import 'package:fmcl/launch/fabric.dart';
 import 'package:fmcl/launch/vanilla.dart';
-import 'package:fmcl/launch/neoforge.dart';
+import 'package:fmcl/storage/storage_service.dart';
+import 'package:fmcl/utils/log_util.dart';
 
 class PlayPage extends StatefulWidget {
   const PlayPage({super.key});
@@ -20,70 +17,43 @@ class PlayPageState extends State<PlayPage> {
   bool _launching = false;
 
   Future<void> _launch() async {
-    final prefs = await SharedPreferences.getInstance();
-    String? selectedPath = prefs.getString('SelectedPath');
-    String? selectedGame = prefs.getString('SelectedGame');
-    List<String>? gameConfig = prefs.getStringList(
-      'Config_${selectedPath}_$selectedGame',
-    );
-    String account = prefs.getString('SelectedAccount') ?? '';
-    accountInfo = prefs.getStringList('Account_$account');
-    String? type = gameConfig != null ? gameConfig[4] : null;
-    LogUtil.log(gameConfig.toString(), level: 'INFO');
-    LogUtil.log(type.toString(), level: 'INFO');
-    setState(() {
-      _gameType = type ?? '';
-    });
-    if (type == 'Vanilla') {
+    final currentFolder = StorageService.pathsConfig.selectedFolder;
+    if (currentFolder == null) {
+      LogUtil.log('未选择游戏文件夹，无法启动', level: 'ERROR');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先选择游戏文件夹！')));
+      return;
+    }
+
+    final selectedGame = currentFolder.selectedGame;
+    if (selectedGame == null) {
+      LogUtil.log('未选择游戏版本，无法启动', level: 'ERROR');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先选择要启动的游戏版本！')));
+      return;
+    }
+
+    try {
       await vanillaLauncher(
-        onProgress: (String message) {
+        onProgress: (message) {
+          if (!mounted) return;
           setState(() {
             _message = message;
           });
-          if (message == '游戏启动完成') {
-            setState(() {
-              _launching = true;
-            });
-          }
-        },
-        onError: (String error) {
-          setState(() {});
         },
       );
-    }
-    if (type == 'Fabric') {
-      await fabricLauncher(
-        onProgress: (String message) {
-          setState(() {
-            _message = message;
-          });
-          if (message == '游戏启动完成') {
-            setState(() {
-              _launching = true;
-            });
-          }
-        },
-        onError: (String error) {
-          setState(() {});
-        },
-      );
-    }
-    if (type == 'NeoForge') {
-      await neoforgeLauncher(
-        onProgress: (String message) {
-          setState(() {
-            _message = message;
-          });
-          if (message == '游戏启动完成') {
-            setState(() {
-              _launching = true;
-            });
-          }
-        },
-        onError: (String error) {
-          setState(() {});
-        },
-      );
+    } catch (e) {
+      LogUtil.log('启动过程发生异常: $e', level: 'ERROR');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _launching = false;
+        });
+      }
     }
   }
 

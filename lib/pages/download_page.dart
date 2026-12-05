@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:fmcl/constants.dart';
-import 'package:fmcl/pages/download/download_resources_page.dart';
 import 'package:fmcl/pages/download/download_version_page.dart';
 
 class DownloadPage extends StatefulWidget {
@@ -81,8 +80,8 @@ class DownloadPageState extends State<DownloadPage> {
                     // 资源页懒初始化：首次切换到该 tab 时才创建 widget，
                     // 避免打开下载页时就发起资源相关的网络请求
                     _resourcesPageInitialized
-                        ? const DownloadResources()
-                        : const SizedBox.shrink(),
+                        ? const SizedBox.shrink()
+                        : const SizedBox.shrink()
                   ],
                 ),
               ),
