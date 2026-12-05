@@ -16,28 +16,34 @@ Future<List<String>> loadLibraryArtifactPaths(
   String versionJsonPath,
   String gamePath,
 ) async {
-  final file = File(versionJsonPath);
-  if (!await file.exists()) return [];
+  final versionJsonFile = File(versionJsonPath);
+
+  if (!await versionJsonFile.exists()) return [];
   late final dynamic root;
+
   try {
-    root = jsonDecode(await file.readAsString());
+    root = jsonDecode(await versionJsonFile.readAsString());
   } catch (e) {
     LogUtil.log('JSON 解析失败: $e', level: 'ERROR');
     return [];
   }
+
   final libs = root is Map ? root['libraries'] : null;
   if (libs is! List) return [];
   final List<String> result = [];
+
   for (final item in libs) {
     if (item is! Map) continue;
     final downloads = item['downloads'];
+
     if (downloads is! Map) continue;
     final artifact = downloads['artifact'];
+
     if (artifact is! Map) continue;
     final path = artifact['path'];
+
     if (path is String && path.isNotEmpty) {
-      final fullPath =
-          '$gamePath${Platform.pathSeparator}libraries${Platform.pathSeparator}$path';
+      final fullPath = p.join(gamePath, 'libraries', path);
       result.add(fullPath);
     }
   }
@@ -90,9 +96,7 @@ Future<void> vanillaLauncher({
 
   final dotMinecraftFolderPath = currentFolder.absolutePath;
   final selectedVersionFolderName = currentFolder.selectedVersionFolderName;
-  final selectedGame = currentFolder.getVersionByFolderName(
-    selectedVersionFolderName,
-  );
+  final selectedGame = currentFolder.selectedGame;
   final assetsDirPath = p.join(dotMinecraftFolderPath, 'assets');
 
   if (selectedVersionFolderName == '' || selectedGame == null) {
@@ -112,10 +116,8 @@ Future<void> vanillaLauncher({
   final nativesPath = p.join(versionDir, 'natives');
 
   // 依赖
-  final libraries = await loadLibraryArtifactPaths(
-    jsonPath,
-    dotMinecraftFolderPath,
-  );
+  final libraries = await loadLibraryArtifactPaths(jsonPath, versionDir);
+
   final separator = Platform.isWindows ? ';' : ':';
   final classPath = libraries.join(separator);
   final cp = '$classPath$separator$gameJar';
@@ -195,35 +197,41 @@ Future<void> vanillaLauncher({
     '--accessToken',
     selectedAccount.name,
 
-    '--clientId',
-    '"\${clientid}"',
-
     '--versionType',
-    '"$kAppNameAbb $gAppVersion"',
-    '--xuid',
-    '"\${auth_xuid}"',
+    '$kAppNameAbb $gAppVersion',
 
     '--width',
-    '800', // TODO
+    '1280', // TODO
 
     '--height',
-    '600', // TODO
+    '720', // TODO
     //'--fullscreen',
   ];
 
   LogUtil.log('使用的Java: $java', level: 'INFO');
-  onProgress?.call('正在启动游戏');
 
-  final out = await Process.start(java, args, workingDirectory: versionDir);
+  try {
+    onProgress?.call('正在启动游戏');
+    final out = await Process.start(java, args, workingDirectory: versionDir);
+    onProgress?.call('游戏启动完成');
 
-  onProgress?.call('游戏启动完成');
+    out.stdout.transform(const Utf8Decoder(allowMalformed: true)).listen((
+      data,
+    ) {
+      LogUtil.log('[Minecraft] $data', level: 'INFO');
+    });
 
-  out.stdout.listen((_) {});
+    out.stderr.transform(const Utf8Decoder(allowMalformed: true)).listen((
+      data,
+    ) {
+      LogUtil.log('[Minecraft] $data', level: 'ERROR');
+    });
 
-  out.stderr.transform(utf8.decoder).listen((data) {
-    LogUtil.log('[Minecraft] $data', level: 'ERROR');
-  });
-  out.exitCode.then((code) {
-    LogUtil.log('游戏进程已退出，退出码: $code', level: 'INFO');
-  });
+    out.exitCode.then((code) {
+      LogUtil.log('游戏进程已退出，退出码: $code', level: 'INFO');
+    });
+  } catch (e) {
+    LogUtil.log('启动游戏失败: $e', level: 'ERROR');
+    onError?.call('启动游戏失败: $e');
+  }
 }
