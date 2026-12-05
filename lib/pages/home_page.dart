@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:fmcl/models/storage/configs/paths_config.dart';
-import 'package:fmcl/pages/home/management_page.dart';
 import 'package:fmcl/pages/home/play_page.dart';
 import 'package:fmcl/pages/home/version_page.dart';
 import 'package:fmcl/storage/json_storage.dart';
@@ -40,26 +39,6 @@ class HomePageState extends State<HomePage> {
                     context,
                     SlidePageRoute(page: const VersionPage()),
                   );
-                },
-              ),
-            ),
-            AppCard(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: ListTile(
-                title: Text('\n 版本设置 \n'),
-                leading: const Icon(Icons.tune),
-                onTap: () {
-                  if (_selectedGame == '未选择版本') {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('请先选择游戏版本')));
-                    return;
-                  } else {
-                    Navigator.push(
-                      context,
-                      SlidePageRoute(page: const ManagementPage()),
-                    );
-                  }
                 },
               ),
             ),
