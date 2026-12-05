@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart' show BlockPicker;
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/models/storage/configs/settings_config.dart';
 import 'package:fmcl/storage/json_storage.dart';
+import 'package:fmcl/storage/managers/file_manager.dart';
 import 'package:fmcl/widgets/app_card.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LauncherSettingsPage extends StatelessWidget {
   const LauncherSettingsPage({super.key});
@@ -28,7 +33,9 @@ class LauncherSettingsPage extends StatelessWidget {
         const SizedBox(height: kDefaultPadding),
 
         Text('外观', style: textTheme.titleMedium),
+
         const SizedBox(height: kDefaultPadding / 2),
+
         AppCard(
           child: Column(
             children: [
@@ -92,7 +99,46 @@ class LauncherSettingsPage extends StatelessWidget {
 
         const SizedBox(height: kDefaultPadding * 1.5),
 
-        // const SizedBox(height: kDefaultPadding / 2),
+        Text('其他', style: textTheme.titleMedium),
+
+        const SizedBox(height: kDefaultPadding / 2),
+
+        AppCard(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.open_in_new),
+                title: const Text('打开配置文件所在文件夹'),
+
+                subtitle: Text(
+                  p.join(FileManager.baseDirectory.path, 'configs'),
+                ),
+
+                onTap: () async {
+                  final configDirPath = p.join(
+                    FileManager.baseDirectory.path,
+                    'configs',
+                  );
+                  final dir = Directory(configDirPath);
+
+                  if (!await dir.exists()) {
+                    await dir.create(recursive: true);
+                  }
+
+                  final uri = Uri.directory(dir.path);
+
+                  if (await canLaunchUrl(uri)) {
+                    await launchUrl(uri);
+                  } else if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('无法打开文件夹：${dir.path}')),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
