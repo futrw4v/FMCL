@@ -13,8 +13,6 @@ import 'package:fmcl/utils/extract_natives.dart';
 import 'package:fmcl/utils/log_util.dart';
 import 'package:fmcl/widgets/app_card.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:system_info2/system_info2.dart';
 
 class DownloadVanillaPage extends StatefulWidget {
   const DownloadVanillaPage({
@@ -55,6 +53,13 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
   List<String> lwjglNativeNames = [];
   List<String> lwjglNativePaths = [];
 
+  @override
+  void initState() {
+    super.initState();
+    _initNotifications();
+    _startDownload();
+  }
+
   // BMCLAPI 镜像
   String replaceWithMirror(String url) {
     return url
@@ -74,20 +79,24 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
       const DarwinInitializationSettings initializationSettingsDarwin =
           DarwinInitializationSettings();
+
       const LinuxInitializationSettings initializationSettingsLinux =
           LinuxInitializationSettings(defaultActionName: 'Open');
+
       const WindowsInitializationSettings initializationSettingsWindows =
           WindowsInitializationSettings(
             appName: kAppName,
             appUserModelId: 'futrw4v.$kAppId',
             guid: '11451419-0721-0721-0721-114514191981',
           );
+
       const InitializationSettings initializationSettings =
           InitializationSettings(
             macOS: initializationSettingsDarwin,
             linux: initializationSettingsLinux,
             windows: initializationSettingsWindows,
           );
+
       await flutterLocalNotificationsPlugin.initialize(
         settings: initializationSettings,
       );
@@ -109,24 +118,6 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
         title: title,
         body: body,
         notificationDetails: platformChannelSpecifics,
-      );
-    }
-  }
-
-  // 文件夹创建
-  Future<void> _createGameDirectories() async {
-    final prefs = await SharedPreferences.getInstance();
-    final selectedGamePath = StorageService.pathsConfig.selectedFolderPath;
-    final gamePath = prefs.getString('Path_$selectedGamePath') ?? '';
-    
-    final directory = Directory(
-      '$gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}',
-    );
-    if (!await directory.exists()) {
-      await directory.create(recursive: true);
-      await LogUtil.log(
-        '创建目录: $gamePath${Platform.pathSeparator}versions${Platform.pathSeparator}${widget.name}',
-        level: 'INFO',
       );
     }
   }
@@ -197,28 +188,37 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
   Future<void> parseAssetIndex(String assetIndexPath) async {
     try {
       final file = File(assetIndexPath);
+
       if (!file.existsSync()) {
         throw Exception('资产索引文件不存在: $assetIndexPath');
       }
+
       final jsonString = await file.readAsString();
       final jsonData = jsonDecode(jsonString);
+
       _assetHash.clear();
+
       if (jsonData['objects'] == null) {
         throw Exception('资产索引JSON中缺少objects字段');
       }
+
       final objects = jsonData['objects'] as Map<String, dynamic>;
+
       objects.forEach((assetPath, info) {
         if (info['hash'] != null) {
           _assetHash.add(info['hash']);
         }
       });
+
       await LogUtil.log('已解析 ${_assetHash.length} 个资产哈希值', level: 'INFO');
       setState(() {
         _parseAssetJson = true;
       });
     } catch (e) {
       await _showNotification('解析资产索引失败', e.toString());
+
       await LogUtil.log('解析资产索引失败: $e', level: 'ERROR');
+
       setState(() {
         _parseAssetJson = false;
       });
@@ -226,26 +226,22 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
   }
 
   // 下载库
-  Future<void> _downloadLibraries() async {
+  Future<void> _downloadLibraries(String gamePath) async {
     if (librariesURL.isEmpty || librariesPath.isEmpty) {
       await _showNotification('库文件列表为空', '无法下载库文件');
       await LogUtil.log('库文件列表为空,无法下载库文件', level: 'ERROR');
       return;
     }
 
-    final selectedFolder = StorageService.pathsConfig.selectedFolder;
-    final game = selectedFolder?.selectedGame;
-    final gamePath = p.join(selectedFolder!.absolutePath,game?.folderName);
-
     List<Map<String, String>> downloadTasks = [];
-    
+
     for (int i = 0; i < librariesURL.length; i++) {
       final url = librariesURL[i];
       final relativePath = librariesPath[i];
-      final fullPath = p.join(gamePath,'libraries',relativePath);
-          '$gamePath${Platform.pathSeparator}libraries${Platform.pathSeparator}$relativePath';
+      final fullPath = p.join(gamePath, 'libraries', relativePath);
       final file = File(fullPath);
-      if (!file.existsSync()) {
+
+      if (!(await file.exists())) {
         downloadTasks.add({'url': url, 'path': fullPath});
       }
     }
@@ -257,6 +253,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       });
       return;
     }
+
     final result = await DownloadUtils.batchDownload(
       tasks: downloadTasks,
       onProgress: (progress) {
@@ -266,12 +263,14 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       },
       fileType: '库文件',
     );
+
     if (!result.success) {
       await LogUtil.log(
         '库文件下载完成,失败 ${result.failedList.length} 个',
         level: 'WARNING',
       );
     }
+
     setState(() {
       _downloadLibrary = true;
       _progress = 0;
@@ -279,14 +278,11 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
   }
 
   // 下载资源
-  Future<void> _downloadAssets() async {
-    final gamePath = StorageService.pathsConfig.selectedFolderPath;
-    final versionPath = p.join(gamePath, 'versions', widget.name);
+  Future<void> _downloadAssets(String gamePath) async {
     final assetsDir = p.join(gamePath, 'assets');
-    final librariesDir = p.join(gamePath, 'libraries');
 
     List<Map<String, String>> downloadTasks = [];
-    
+
     for (int i = 0; i < _assetHash.length; i++) {
       final hash = _assetHash[i];
       final hashPrefix = hash.substring(0, 2);
@@ -344,17 +340,23 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
   ) async {
     final namesList = <String>[];
     final pathsList = <String>[];
+
     final file = File(jsonFilePath);
+
     if (!await file.exists()) {
       await LogUtil.log('版本JSON文件不存在: $jsonFilePath', level: 'ERROR');
       await _showNotification('提取LWJGL本地库失败', '版本JSON文件不存在');
+
       setState(() {
         lwjglNativeNames = namesList;
         lwjglNativePaths = pathsList;
       });
+
       return;
     }
+
     late final dynamic root;
+
     try {
       root = jsonDecode(await file.readAsString());
     } catch (e) {
@@ -366,7 +368,9 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       });
       return;
     }
+
     final libs = root is Map ? root['libraries'] : null;
+
     if (libs is! List) {
       await LogUtil.log('JSON中没有libraries字段或格式错误', level: 'ERROR');
       await _showNotification('提取LWJGL本地库失败', 'JSON中没有libraries字段或格式错误');
@@ -376,6 +380,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       });
       return;
     }
+
     for (final item in libs) {
       if (item is! Map) continue;
       final downloads = item['downloads'];
@@ -400,8 +405,10 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
           fileName.startsWith('lwjgl-tinyfd')) {
         namesList.add(fileName);
         String nativePath = path.replaceAll('/', Platform.pathSeparator);
+
         final fullPath =
             ('$gamePath${Platform.pathSeparator}libraries${Platform.pathSeparator}$nativePath');
+
         pathsList.add(fullPath);
         await LogUtil.log('找到LWJGL库: $fileName, 路径: $fullPath', level: 'INFO');
       }
@@ -415,7 +422,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
   }
 
   // 提取LWJGL Natives
-  Future<void> _extractLwjglNatives() async {
+  Future<void> _extractLwjglNatives(String gamePath) async {
     if (lwjglNativePaths.isEmpty || lwjglNativeNames.isEmpty) {
       await LogUtil.log('没有找到LWJGL本地库,跳过提取', level: 'WARNING');
       setState(() {
@@ -423,32 +430,36 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       });
       return;
     }
-    final gamePath = StorageService.pathsConfig.selectedFolderPath;
 
-    final nativesDir = p.join(gamePath, 'versions', widget.name, 'natives');
+    final nativesDir = p.join(gamePath, 'natives');
     final nativesDirObj = Directory(nativesDir);
 
     if (!await nativesDirObj.exists()) {
       await nativesDirObj.create(recursive: true);
       await LogUtil.log('创建natives目录: $nativesDir', level: 'INFO');
     }
+
     await LogUtil.log('开始提取LWJGL本地库到: $nativesDir', level: 'INFO');
     int successCount = 0;
     List<String> extractedFiles = [];
     for (int i = 0; i < lwjglNativePaths.length; i++) {
       final fullPath = lwjglNativePaths[i];
       final fileName = lwjglNativeNames[i];
+
       try {
         final jarDir = fullPath.substring(
           0,
           fullPath.lastIndexOf(Platform.pathSeparator),
         );
+
         await LogUtil.log(
           '提取: $fileName 从 $jarDir 到 $nativesDir',
           level: 'INFO',
         );
+
         // 调用extractNatives函数提取本地库
         final extracted = await extractNatives(jarDir, fileName, nativesDir);
+
         if (extracted.isNotEmpty) {
           successCount++;
           extractedFiles.addAll(extracted);
@@ -461,11 +472,14 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
         await LogUtil.log('提取 $fileName 时出错: $e', level: 'ERROR');
       }
     }
+
     await LogUtil.log(
       '完成LWJGL本地库提取, 共处理 ${lwjglNativePaths.length} 个文件, 成功: $successCount',
       level: 'INFO',
     );
+
     await LogUtil.log('提取的文件: ${extractedFiles.join(', ')}', level: 'INFO');
+
     setState(() {
       _extractedLwjglNatives = true;
     });
@@ -503,36 +517,34 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     }
   }
 
-  // 获取系统内存
-  Future<void> _getMemory() async {
-    int bytes = SysInfo.getTotalPhysicalMemory();
-    // 内存错误修正
-    if (bytes > (1024 * 1024 * 1024 * 1024) && bytes % 16384 == 0) {
-      bytes = bytes ~/ 16384;
-    }
-  }
-
   // 游戏配置文件创建
-  Future<void> _writeGameConfig() async {
+  Future<void> _writeGameConfig(String versionName) async {
     final currentFolder = StorageService.pathsConfig.selectedFolder;
-
     if (currentFolder == null) return;
 
     final newGame = MinecraftGame(
-      id: widget.name,
-      folderName: widget.name,
+      id: versionName,
+      folderName: versionName,
       parentFolderPath: currentFolder.absolutePath,
       type: MinecraftVersionType.release,
       modLoaderType: ModLoaderType.vanilla,
       assetsIndexId: assetIndexId ?? '',
-      label: widget.name,
+      label: versionName,
     );
 
     final updatedVersions = [...currentFolder.versions, newGame];
-    final updatedFolder = currentFolder.copyWith(versions: updatedVersions);
+    final newSelectedVersion = currentFolder.selectedVersionFolderName.isEmpty
+        ? versionName
+        : currentFolder.selectedVersionFolderName;
 
+    final updatedFolder = currentFolder.copyWith(
+      versions: updatedVersions,
+      selectedVersionFolderName: newSelectedVersion,
+    );
     final updatedPaths = StorageService.pathsConfig.paths.map((folder) {
-      return folder.absolutePath == currentFolder.absolutePath ? updatedFolder : folder;
+      return folder.absolutePath == currentFolder.absolutePath
+          ? updatedFolder
+          : folder;
     }).toList();
 
     await StorageService.pathsJson.update(
@@ -540,7 +552,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     );
 
     LogUtil.log(
-      '已将 ${widget.name} 添加到游戏列表,当前列表: $updatedVersions',
+      '已将 $versionName 添加到游戏列表,当前列表: $updatedVersions',
       level: 'INFO',
     );
 
@@ -549,38 +561,37 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     });
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _initNotifications();
-    _getMemory();
-    _startDownload();
-  }
-
   // 下载逻辑
   Future<void> _startDownload() async {
-    final gamePath = StorageService.pathsConfig.selectedFolderPath;
+    final dotMinecraftPath = StorageService.pathsConfig.selectedFolderPath;
 
-    if (gamePath.isEmpty) {
-      LogUtil.log('未选择游戏路径，无法开始下载', level: 'ERROR');
+    if (dotMinecraftPath.isEmpty) {
+      LogUtil.log('未选择 .minecraft 路径，无法开始下载', level: 'ERROR');
       return;
     }
 
-    final versionPath = p.join(gamePath, 'versions', widget.name);
-    final versionJsonPath = p.join(versionPath, '${widget.name}.json');
-    final clientJarPath = p.join(versionPath, '${widget.name}.jar');
+    final versionName = widget.name;
+
+    final gameFolderPath = p.join(dotMinecraftPath, 'versions', versionName);
+    final versionJsonPath = p.join(gameFolderPath, '$versionName.json');
+    final clientJarPath = p.join(gameFolderPath, '$versionName.jar');
 
     final gameJsonURL = replaceWithMirror(widget.url);
 
     try {
-      await LogUtil.log('开始下载 ${widget.name} 版本', level: 'INFO');
+      await LogUtil.log('开始下载 $versionName ', level: 'INFO');
       await _showNotification(
         '开始下载',
-        '正在下载 ${widget.name} 版本\n你可以将启动器置于后台,安装完成将有通知提醒',
+        '正在下载 $versionName \n你可以将启动器置于后台,安装完成将有通知提醒',
       );
 
       // 创建文件夹
-      await _createGameDirectories();
+      final gameDirectory = Directory(gameFolderPath);
+
+      if (!await gameDirectory.exists()) {
+        await gameDirectory.create(recursive: true);
+        await LogUtil.log('创建目录: $gameFolderPath', level: 'INFO');
+      }
 
       // 下载版本json
       try {
@@ -598,20 +609,18 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
         });
         return;
       }
+
       // 解析游戏Json
-      await parseGameJson(
-        '$versionPath${Platform.pathSeparator}${widget.name}.json',
-      );
+      await parseGameJson(versionJsonPath);
+
       // 下载资源索引文件
       if (assetIndexURL != null) {
-        final assetIndexDir = p.join(gamePath, 'assets', 'indexes');
+        final assetIndexDir = p.join(dotMinecraftPath, 'assets', 'indexes');
         final assetIndexPath = p.join(assetIndexDir, '$assetIndexId.json');
 
         try {
-          await _downloadFile(
-            '$gamePath${Platform.pathSeparator}assets${Platform.pathSeparator}indexes${Platform.pathSeparator}$assetIndexId.json',
-            assetIndexURL!,
-          );
+          await _downloadFile(assetIndexPath, assetIndexURL!);
+
           setState(() {
             _downloadAssetJson = true;
           });
@@ -644,22 +653,23 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
         }
 
         // 下载库文件
-        await _downloadLibraries();
+        // TODO: 全局 libraries 共享
+        await _downloadLibraries(gameFolderPath);
 
         // 下载游戏资源
-        await _downloadAssets();
+        await _downloadAssets(dotMinecraftPath);
 
         // 提取LWJGL本地库路径
         await _extractLwjglNativeLibrariesPath(
-          '$versionPath${Platform.pathSeparator}${widget.name}.json',
-          gamePath,
+          versionJsonPath,
+          dotMinecraftPath,
         );
 
         // 提取LWJGL Natives
-        await _extractLwjglNatives();
+        await _extractLwjglNatives(gameFolderPath);
 
         // 写入游戏配置文件
-        await _writeGameConfig();
+        await _writeGameConfig(versionName);
 
         // 完成通知
         await _showNotification('完成下载', '点击查看详细');
