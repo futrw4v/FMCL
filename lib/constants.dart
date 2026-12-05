@@ -36,8 +36,3 @@ class AppUrls {
   static const String githubLatestRelease =
       '${AppUrls.githubProject}/releases/latest';
 }
-
-//
-// 路由
-//
-const String kOnlineOwnerRoute = '/online/owner';

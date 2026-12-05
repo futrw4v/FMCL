@@ -6,11 +6,9 @@ import 'package:fmcl/constants.dart';
 import 'package:fmcl/java/java_service.dart';
 import 'package:fmcl/models/storage/configs/settings_config.dart';
 import 'package:fmcl/pages/home/main_start_page.dart';
-import 'package:fmcl/pages/online/owner_page.dart';
 import 'package:fmcl/storage/json_storage.dart';
 import 'package:fmcl/storage/storage_service.dart';
 import 'package:fmcl/utils/log_util.dart';
-import 'package:fmcl/utils/slide_page_route.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
@@ -115,18 +113,6 @@ class FMCLBaseAppState extends State<FMCLBaseApp> {
       themeMode: settings.themeMode,
 
       home: const MainStartPage(),
-
-      onGenerateRoute: (settings) {
-        if (settings.name == kOnlineOwnerRoute) {
-          final int port = settings.arguments as int;
-          final String etServer = settings.arguments as String;
-
-          return SlidePageRoute(
-            page: OwnerPage(port: port, etServer: etServer),
-          );
-        }
-        return null;
-      },
     );
   }
 
