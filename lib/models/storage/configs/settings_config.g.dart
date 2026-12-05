@@ -13,7 +13,6 @@ _SettingsConfig _$SettingsConfigFromJson(Map<String, dynamic> json) =>
           $enumDecodeNullable(_$ThemeModeEnumMap, json['themeMode']) ??
           ThemeMode.system,
       autoClearLog: json['autoClearLog'] as bool? ?? true,
-      logLevel: (json['logLevel'] as num?)?.toInt() ?? 0,
       autoTranslate: json['autoTranslate'] as bool? ?? true,
       enableGoogleTranslate: json['enableGoogleTranslate'] as bool? ?? true,
       googleTranslateApi:
@@ -29,7 +28,6 @@ Map<String, dynamic> _$SettingsConfigToJson(_SettingsConfig instance) =>
       'themeColor': instance.themeColor,
       'themeMode': _$ThemeModeEnumMap[instance.themeMode]!,
       'autoClearLog': instance.autoClearLog,
-      'logLevel': instance.logLevel,
       'autoTranslate': instance.autoTranslate,
       'enableGoogleTranslate': instance.enableGoogleTranslate,
       'googleTranslateApi':
