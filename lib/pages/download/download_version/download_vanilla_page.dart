@@ -625,7 +625,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
           : folder;
     }).toList();
 
-    await StorageService.pathsJson.update(
+    await StorageService.minecraftFoldersJson.update(
       StorageService.pathsConfig.copyWith(paths: updatedPaths),
     );
 

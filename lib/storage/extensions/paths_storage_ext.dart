@@ -1,15 +1,17 @@
-import 'package:fmcl/models/storage/configs/paths_config.dart';
+import 'package:fmcl/models/storage/configs/minecraft_folders_config.dart';
 import 'package:fmcl/models/storage/entities/dot_minecraft_folder.dart';
 import 'package:fmcl/storage/json_storage.dart';
 
-extension PathsStorageX on JsonStorage<PathsConfig> {
+extension PathsStorageX on JsonStorage<MinecraftFoldersConfig> {
   Future<void> selectPath(String path) {
     return update(data.copyWith(selectedFolderPath: path));
   }
 
   Future<void> addPath(DotMinecraftFolder newDotMinecraftFolder) {
     // 防止重复
-    final exists = data.paths.any((f) => f.absolutePath == newDotMinecraftFolder.absolutePath);
+    final exists = data.paths.any(
+      (f) => f.absolutePath == newDotMinecraftFolder.absolutePath,
+    );
 
     if (exists) {
       return selectPath(newDotMinecraftFolder.absolutePath);
@@ -26,7 +28,9 @@ extension PathsStorageX on JsonStorage<PathsConfig> {
   }
 
   Future<void> removePath(String path) {
-    final updatedList = data.paths.where((a) => a.absolutePath != path).toList();
+    final updatedList = data.paths
+        .where((a) => a.absolutePath != path)
+        .toList();
     final newSelectedPath = data.selectedFolderPath == path
         ? ''
         : data.selectedFolderPath;

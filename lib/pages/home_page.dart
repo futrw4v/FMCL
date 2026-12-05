@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:fmcl/models/storage/configs/paths_config.dart';
+import 'package:fmcl/models/storage/configs/minecraft_folders_config.dart';
 import 'package:fmcl/pages/home/play_page.dart';
 import 'package:fmcl/pages/home/version_page.dart';
 import 'package:fmcl/storage/json_storage.dart';
@@ -20,7 +20,7 @@ class HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final pathsStorage = context.watch<JsonStorage<PathsConfig>>();
+    final pathsStorage = context.watch<JsonStorage<MinecraftFoldersConfig>>();
     final pathsConfig = pathsStorage.data;
 
     return Scaffold(

@@ -1,12 +1,14 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'paths_config.dart';
+part of 'minecraft_folders_config.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PathsConfig _$PathsConfigFromJson(Map<String, dynamic> json) => _PathsConfig(
+_MinecraftFoldersConfig _$MinecraftFoldersConfigFromJson(
+  Map<String, dynamic> json,
+) => _MinecraftFoldersConfig(
   version: (json['version'] as num?)?.toInt() ?? 1,
   selectedFolderPath: json['selectedFolderPath'] as String? ?? '',
   paths:
@@ -16,9 +18,10 @@ _PathsConfig _$PathsConfigFromJson(Map<String, dynamic> json) => _PathsConfig(
       const [],
 );
 
-Map<String, dynamic> _$PathsConfigToJson(_PathsConfig instance) =>
-    <String, dynamic>{
-      'version': instance.version,
-      'selectedFolderPath': instance.selectedFolderPath,
-      'paths': instance.paths,
-    };
+Map<String, dynamic> _$MinecraftFoldersConfigToJson(
+  _MinecraftFoldersConfig instance,
+) => <String, dynamic>{
+  'version': instance.version,
+  'selectedFolderPath': instance.selectedFolderPath,
+  'paths': instance.paths,
+};

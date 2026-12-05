@@ -28,11 +28,11 @@ class FileManager {
       : '.minecraft';
 
   /// 当前启动器可执行文件夹下的.minecraft绝对路径
-  static String get defaultMinecraftPath =>
+  static String get defaultDotMinecraftPath =>
       p.join(executableParentDirectory.path, dotMinecraftFolderName);
 
   /// 官方启动器的.minecraft绝对路径
-  static String get officialMinecraftPath =>
+  static String get officialDotMinecraftPath =>
       p.join(appDataDirectory.path, dotMinecraftFolderName);
 
   /// 初始化 FileManager
@@ -68,10 +68,7 @@ class FileManager {
     }
 
     final appDataPath = p.join(
-      (await getApplicationSupportDirectory())
-          .parent
-          .parent
-          .path, 
+      (await getApplicationSupportDirectory()).parent.parent.path,
       kAppNameAbb,
     );
 

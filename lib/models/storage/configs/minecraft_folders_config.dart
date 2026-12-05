@@ -1,15 +1,15 @@
 import 'package:fmcl/models/storage/entities/dot_minecraft_folder.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'paths_config.freezed.dart';
-part 'paths_config.g.dart';
+part 'minecraft_folders_config.freezed.dart';
+part 'minecraft_folders_config.g.dart';
 
 /// 与 configs/paths.json 对应
 @freezed
-abstract class PathsConfig with _$PathsConfig {
-  const PathsConfig._();
+abstract class MinecraftFoldersConfig with _$MinecraftFoldersConfig {
+  const MinecraftFoldersConfig._();
 
-  const factory PathsConfig({
+  const factory MinecraftFoldersConfig({
     /// 配置的版本
     @Default(1) int version,
 
@@ -18,7 +18,7 @@ abstract class PathsConfig with _$PathsConfig {
 
     /// 所有 .minecraft 文件夹
     @Default([]) List<DotMinecraftFolder> paths,
-  }) = _PathsConfig;
+  }) = _MinecraftFoldersConfig;
 
   /// 通过路径获取 .minecraft 文件夹
   DotMinecraftFolder? getFolderByPath(String targetPath) {
@@ -33,6 +33,6 @@ abstract class PathsConfig with _$PathsConfig {
   /// 获取所选的 .minecraft 文件夹
   DotMinecraftFolder? get selectedFolder => getFolderByPath(selectedFolderPath);
 
-  factory PathsConfig.fromJson(Map<String, dynamic> json) =>
-      _$PathsConfigFromJson(json);
+  factory MinecraftFoldersConfig.fromJson(Map<String, dynamic> json) =>
+      _$MinecraftFoldersConfigFromJson(json);
 }

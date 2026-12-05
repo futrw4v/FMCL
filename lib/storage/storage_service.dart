@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fmcl/models/storage/configs/accounts_config.dart';
-import 'package:fmcl/models/storage/configs/paths_config.dart';
+import 'package:fmcl/models/storage/configs/minecraft_folders_config.dart';
 import 'package:fmcl/models/storage/configs/settings_config.dart';
 import 'package:fmcl/models/storage/entities/dot_minecraft_folder.dart';
 import 'package:fmcl/storage/json_storage.dart';
@@ -26,26 +26,26 @@ class StorageService {
     createDefault: () => const SettingsConfig(),
   );
 
-  static final pathsJson = JsonStorage<PathsConfig>(
-    jsonPath: 'configs/paths.json',
+  static final minecraftFoldersJson = JsonStorage<MinecraftFoldersConfig>(
+    jsonPath: 'configs/minecraft_folders.json',
     toJson: (data) => data.toJson(),
-    fromJson: PathsConfig.fromJson,
+    fromJson: MinecraftFoldersConfig.fromJson,
     createDefault: () {
       final defaultFolder = DotMinecraftFolder(
         name: '当前目录',
-        absolutePath: FileManager.defaultMinecraftPath,
+        absolutePath: FileManager.defaultDotMinecraftPath,
       );
 
       final officialFolder = DotMinecraftFolder(
         name: '官方启动器目录',
-        absolutePath: FileManager.officialMinecraftPath,
+        absolutePath: FileManager.officialDotMinecraftPath,
       );
 
       defaultFolder.ensureStructureExists();
       officialFolder.ensureStructureExists();
 
-      return PathsConfig(
-        selectedFolderPath: FileManager.defaultMinecraftPath,
+      return MinecraftFoldersConfig(
+        selectedFolderPath: FileManager.defaultDotMinecraftPath,
         paths: [defaultFolder, if (!FileManager.portableMode) officialFolder],
       );
     },
@@ -53,7 +53,7 @@ class StorageService {
 
   static SettingsConfig get settingsConfig => settingsJson.data;
   static AccountsConfig get accountsConfig => accountsJson.data;
-  static PathsConfig get pathsConfig => pathsJson.data;
+  static MinecraftFoldersConfig get pathsConfig => minecraftFoldersJson.data;
 
   /// 初始化存储服务
   static Future<void> init() async {
@@ -63,7 +63,7 @@ class StorageService {
     await Future.wait([
       settingsJson.load(),
       accountsJson.load(),
-      pathsJson.load(),
+      minecraftFoldersJson.load(),
     ]);
   }
 }

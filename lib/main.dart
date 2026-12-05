@@ -35,7 +35,9 @@ void main() async {
       providers: [
         ChangeNotifierProvider.value(value: StorageService.settingsJson),
         ChangeNotifierProvider.value(value: StorageService.accountsJson),
-        ChangeNotifierProvider.value(value: StorageService.pathsJson),
+        ChangeNotifierProvider.value(
+          value: StorageService.minecraftFoldersJson,
+        ),
       ],
       child: const FMCLBaseApp(),
     ),
