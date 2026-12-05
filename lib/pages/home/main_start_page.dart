@@ -119,10 +119,6 @@ class MainStartPageState extends State<MainStartPage>
                     label: Text('启动'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(Icons.hub),
-                    label: Text('联机'),
-                  ),
-                  NavigationRailDestination(
                     icon: Icon(Icons.download),
                     label: Text('下载'),
                   ),
