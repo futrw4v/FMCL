@@ -378,7 +378,7 @@ class JavaPageState extends State<JavaPage> {
         throw '无法解析Java版本信息，请检查Java是否有效';
       }
 
-      // 解析成功，添加并写入SharedPreference
+      // 解析成功，添加并写入
       final isJdk = await JavaUtils.looksLikeJdk(resolvedPath);
 
       JavaService.javaRuntimes.add(

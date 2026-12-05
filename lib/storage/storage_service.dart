@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fmcl/models/storage/configs/accounts_config.dart';
+import 'package:fmcl/models/storage/configs/javas_config.dart';
 import 'package:fmcl/models/storage/configs/minecraft_folders_config.dart';
 import 'package:fmcl/models/storage/configs/settings_config.dart';
 import 'package:fmcl/models/storage/entities/dot_minecraft_folder.dart';
@@ -51,6 +52,14 @@ class StorageService {
     },
   );
 
+  static final javasJson = JsonStorage<JavasConfig>(
+    jsonPath: 'configs/javas.json',
+    fromJson: JavasConfig.fromJson,
+    toJson: (data) => data.toJson(),
+    createDefault: () => const JavasConfig(),
+  );
+
+  static JavasConfig get javasConfig => javasJson.data;
   static SettingsConfig get settingsConfig => settingsJson.data;
   static AccountsConfig get accountsConfig => accountsJson.data;
   static MinecraftFoldersConfig get pathsConfig => minecraftFoldersJson.data;

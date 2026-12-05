@@ -1,12 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:fmcl/java/java_utils.dart';
 import 'package:fmcl/models/java/java_info.dart';
 import 'package:fmcl/models/java/java_runtime.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import '../utils/log_util.dart';
+import 'package:fmcl/storage/storage_service.dart';
 
 class JavaService {
   JavaService._();
@@ -23,34 +20,21 @@ class JavaService {
   static late final Future<void> initFuture;
 
   static Future<void> init() async {
-    final futures = await Future.wait([
-      JavaUtils.getSystemDefaultJavaInfo(),
-      SharedPreferences.getInstance(),
-    ]);
+    _systemDefaultJavaInfo = await JavaUtils.getSystemDefaultJavaInfo();
 
-    _systemDefaultJavaInfo = futures[0] as JavaInfo?;
-    SharedPreferences prefs = futures[1] as SharedPreferences;
+    final config = StorageService.javasConfig;
 
-    final cachedJson = prefs.getString('javaRuntimes') ?? '';
-    final systemJavaInfo = _systemDefaultJavaInfo;
     final List<String> validPaths = [];
 
     _javaRuntimes = [];
 
-    late final List<JavaRuntime> cachedRuntimes;
+    List<JavaRuntime> cachedRuntimes = config.javas;
 
-    if (cachedJson.isEmpty) {
+    if (cachedRuntimes.isEmpty) {
       // 初次打开/缓存为空，直接执行搜索并写入
       _javaRuntimes = await JavaUtils.searchPotentialJavaExecutables();
-      updateJavaRuntimes(_javaRuntimes, prefs);
+      await updateJavaRuntimes(_javaRuntimes);
     } else {
-      try {
-        cachedRuntimes = await readJavaRuntimesFromPrefs(cachedJson);
-      } catch (e) {
-        LogUtil.log('解析缓存的Java运行时失败：$e', level: 'WARN');
-      }
-
-      // 遍历缓存的列表
       for (final javaRuntime in cachedRuntimes) {
         // 仅检测对应文件是否存在
         if (await File(javaRuntime.executable).exists()) {
@@ -61,65 +45,53 @@ class JavaService {
     }
 
     // 缓存内java列表出现了变化，再次写入SharedPreferences
-    if (cachedJson.isNotEmpty && validPaths.length != cachedRuntimes.length) {
-      updateJavaRuntimes(_javaRuntimes, prefs);
+    if (cachedRuntimes.isNotEmpty &&
+        validPaths.length != cachedRuntimes.length) {
+      await updateJavaRuntimes(_javaRuntimes);
     }
 
     // 缓存内路径全部失效，搜索Java
     if (_javaRuntimes.isEmpty) {
       _javaRuntimes = await JavaUtils.searchPotentialJavaExecutables();
 
-      updateJavaRuntimes(_javaRuntimes, prefs);
+      await updateJavaRuntimes(_javaRuntimes);
     }
 
     /// 处理_currentJavaPath
-    _javaSelectedPath = prefs.getString('javaSelectedPath') ?? '';
+    _javaSelectedPath = config.selectedJavaPath;
 
     // 若不存在/为空，设置为系统java，若系统java也不存在，设置为扫描到的第一个JavaRuntime
     if (_javaSelectedPath.isEmpty) {
-      _javaSelectedPath = _getFallbackJavaPath(systemJavaInfo);
+      _javaSelectedPath = _getFallbackJavaPath(_systemDefaultJavaInfo);
 
-      prefs.setString('javaSelectedPath', _javaSelectedPath);
+      await StorageService.javasJson.update(
+        StorageService.javasConfig.copyWith(
+          selectedJavaPath: _javaSelectedPath,
+        ),
+      );
     } else {
       // 缓存的java已无效，重复上方逻辑
       final info = await JavaUtils.probeJavaExecutable(_javaSelectedPath);
 
       if (info == null) {
-        _javaSelectedPath = _getFallbackJavaPath(systemJavaInfo);
-
-        prefs.setString('javaSelectedPath', _javaSelectedPath);
+        _javaSelectedPath = _getFallbackJavaPath(_systemDefaultJavaInfo);
+        await StorageService.javasJson.update(
+          StorageService.javasConfig.copyWith(
+            selectedJavaPath: _javaSelectedPath,
+          ),
+        );
       }
     }
   }
 
   ///
-  /// 从JSON字符串反序列化出存储的JavaRuntimes列表
-  ///
-  static Future<List<JavaRuntime>> readJavaRuntimesFromPrefs(
-    String input,
-  ) async {
-    final List<dynamic> decoded = jsonDecode(input);
-
-    return decoded
-        .map((e) => JavaRuntime.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-
-  ///
   /// 更新[_javaRuntimes]并写入
   ///
-  static Future<void> updateJavaRuntimes(
-    List<JavaRuntime> newList, [
-    SharedPreferences? prefsIn,
-  ]) async {
+  static Future<void> updateJavaRuntimes(List<JavaRuntime> newList) async {
     _javaRuntimes = newList;
-
-    // 如果外部传了prefs就用外部的，否则内部获取实例
-    final prefs = prefsIn ?? await SharedPreferences.getInstance();
-
-    final String jsonString = jsonEncode(newList);
-
-    await prefs.setString('javaRuntimes', jsonString);
+    await StorageService.javasJson.update(
+      StorageService.javasConfig.copyWith(javas: newList),
+    );
   }
 
   ///
@@ -138,9 +110,9 @@ class JavaService {
     // 更新路径并写入
     _javaSelectedPath = newPath;
 
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString('javaSelectedPath', _javaSelectedPath);
+    await StorageService.javasJson.update(
+      StorageService.javasConfig.copyWith(selectedJavaPath: _javaSelectedPath),
+    );
   }
 
   static String _getFallbackJavaPath(JavaInfo? systemJavaInfo) {
