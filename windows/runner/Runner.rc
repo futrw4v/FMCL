@@ -89,7 +89,7 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "futrw4v.FMCL" "\0"
+            VALUE "CompanyName", "FMCL" "\0"
             VALUE "FileDescription", "fmcl" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "fmcl" "\0"
