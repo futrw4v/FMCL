@@ -15,7 +15,6 @@ abstract class SettingsConfig with _$SettingsConfig {
 
     @Default(ThemeMode.system) ThemeMode themeMode,
     @Default(true) bool autoClearLog,
-    @Default(0) int logLevel,
 
     @Default(true) bool autoTranslate,
     @Default(true) bool enableGoogleTranslate,
