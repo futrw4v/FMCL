@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart' show BlockPicker;
 import 'package:fmcl/constants.dart';
-import 'package:fmcl/models/enums/google_translate_api.dart';
 import 'package:fmcl/models/storage/configs/settings_config.dart';
 import 'package:fmcl/storage/json_storage.dart';
 import 'package:fmcl/widgets/app_card.dart';
@@ -93,69 +92,7 @@ class LauncherSettingsPage extends StatelessWidget {
 
         const SizedBox(height: kDefaultPadding * 1.5),
 
-        Text('翻译', style: textTheme.titleMedium),
-
-        const SizedBox(height: kDefaultPadding / 2),
-
-        AppCard(
-          child: Column(
-            children: [
-              SwitchListTile(
-                title: const Text('自动翻译资源简介'),
-                subtitle: const Text('关闭可提高加载速度，由 mcmod-info-mirror 提供'),
-
-                value: settings.autoTranslate,
-
-                onChanged: (bool value) {
-                  settingsNotifier.update(
-                    settings.copyWith(autoTranslate: value),
-                  );
-                },
-              ),
-
-              SwitchListTile(
-                title: const Text('Google 翻译详细信息'),
-                subtitle: const Text('使用 Cloudflare 代理节点翻译 Mod'),
-
-                value: settings.enableGoogleTranslate,
-
-                onChanged: (bool value) {
-                  settingsNotifier.update(
-                    settings.copyWith(enableGoogleTranslate: value),
-                  );
-                },
-              ),
-
-              if (settings.enableGoogleTranslate) ...[
-                ListTile(
-                  title: const Text('Google 翻译客户端'),
-                  subtitle: const Text('若出现翻译失败可尝试更换接口节点'),
-
-                  trailing: DropdownButton<GoogleTranslateApi>(
-                    value: settings.googleTranslateApi,
-
-                    underline: const SizedBox(),
-
-                    items: GoogleTranslateApi.values.map((api) {
-                      return DropdownMenuItem(
-                        value: api,
-                        child: Text(api.label),
-                      );
-                    }).toList(),
-
-                    onChanged: (newApi) {
-                      if (newApi != null) {
-                        settingsNotifier.update(
-                          settings.copyWith(googleTranslateApi: newApi),
-                        );
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+        // const SizedBox(height: kDefaultPadding / 2),
       ],
     );
   }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:fmcl/models/enums/google_translate_api.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'settings_config.freezed.dart';
@@ -14,11 +13,6 @@ abstract class SettingsConfig with _$SettingsConfig {
     @Default(4280391411) int themeColor,
 
     @Default(ThemeMode.system) ThemeMode themeMode,
-    @Default(true) bool autoClearLog,
-
-    @Default(true) bool autoTranslate,
-    @Default(true) bool enableGoogleTranslate,
-    @Default(GoogleTranslateApi.at) GoogleTranslateApi googleTranslateApi,
   }) = _SettingsConfig;
 
   // 反序列化JSON支持
