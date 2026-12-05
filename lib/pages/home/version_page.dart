@@ -30,7 +30,7 @@ class VersionPageState extends State<VersionPage> {
               itemBuilder: (context, index) {
                 final folder = dotMinecraftFolders[index];
                 final isSelected =
-                    folder.path == pathsConfig.selectedFolderPath;
+                    folder.absolutePath == pathsConfig.selectedFolderPath;
 
                 return AppCard(
                   margin: const EdgeInsets.symmetric(
@@ -42,10 +42,10 @@ class VersionPageState extends State<VersionPage> {
                       : null,
                   child: ListTile(
                     title: Text(folder.name.isEmpty ? '游戏文件夹' : folder.name),
-                    subtitle: Text(folder.path),
+                    subtitle: Text(folder.absolutePath),
                     leading: const Icon(Icons.folder),
                     onTap: () {
-                      pathsStorage.selectPath(folder.path);
+                      pathsStorage.selectPath(folder.absolutePath);
                     },
                   ),
                 );

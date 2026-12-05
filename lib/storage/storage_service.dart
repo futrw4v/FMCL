@@ -33,12 +33,12 @@ class StorageService {
     createDefault: () {
       final defaultFolder = DotMinecraftFolder(
         name: '当前目录',
-        path: FileManager.defaultMinecraftPath,
+        absolutePath: FileManager.defaultMinecraftPath,
       );
 
       final officialFolder = DotMinecraftFolder(
         name: '官方启动器目录',
-        path: FileManager.officialMinecraftPath,
+        absolutePath: FileManager.officialMinecraftPath,
       );
 
       defaultFolder.ensureStructureExists();

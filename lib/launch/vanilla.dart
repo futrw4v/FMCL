@@ -88,7 +88,7 @@ Future<void> vanillaLauncher({
     return;
   }
 
-  final dotMinecraftFolderPath = currentFolder.path;
+  final dotMinecraftFolderPath = currentFolder.absolutePath;
   final selectedVersionFolderName = currentFolder.selectedVersionFolderName;
   final selectedGame = currentFolder.getVersionByFolderName(
     selectedVersionFolderName,

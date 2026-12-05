@@ -9,7 +9,7 @@ part of 'dot_minecraft_folder.dart';
 _DotMinecraftFolder _$DotMinecraftFolderFromJson(Map<String, dynamic> json) =>
     _DotMinecraftFolder(
       name: json['name'] as String? ?? '',
-      path: json['path'] as String? ?? '',
+      absolutePath: json['absolutePath'] as String? ?? '',
       selectedVersionFolderName:
           json['selectedVersionFolderName'] as String? ?? '',
       versions:
@@ -22,7 +22,7 @@ _DotMinecraftFolder _$DotMinecraftFolderFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$DotMinecraftFolderToJson(_DotMinecraftFolder instance) =>
     <String, dynamic>{
       'name': instance.name,
-      'path': instance.path,
+      'absolutePath': instance.absolutePath,
       'selectedVersionFolderName': instance.selectedVersionFolderName,
       'versions': instance.versions,
     };

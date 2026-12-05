@@ -9,15 +9,15 @@ extension PathsStorageX on JsonStorage<PathsConfig> {
 
   Future<void> addPath(DotMinecraftFolder newDotMinecraftFolder) {
     // 防止重复
-    final exists = data.paths.any((f) => f.path == newDotMinecraftFolder.path);
+    final exists = data.paths.any((f) => f.absolutePath == newDotMinecraftFolder.absolutePath);
 
     if (exists) {
-      return selectPath(newDotMinecraftFolder.path);
+      return selectPath(newDotMinecraftFolder.absolutePath);
     }
 
     final updatedList = [...data.paths, newDotMinecraftFolder];
     final newSelectedPath = data.selectedFolderPath.isEmpty
-        ? newDotMinecraftFolder.path
+        ? newDotMinecraftFolder.absolutePath
         : data.selectedFolderPath;
 
     return update(
@@ -26,7 +26,7 @@ extension PathsStorageX on JsonStorage<PathsConfig> {
   }
 
   Future<void> removePath(String path) {
-    final updatedList = data.paths.where((a) => a.path != path).toList();
+    final updatedList = data.paths.where((a) => a.absolutePath != path).toList();
     final newSelectedPath = data.selectedFolderPath == path
         ? ''
         : data.selectedFolderPath;

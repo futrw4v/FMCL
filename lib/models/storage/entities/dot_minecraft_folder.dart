@@ -16,7 +16,7 @@ abstract class DotMinecraftFolder with _$DotMinecraftFolder {
     @Default('') String name,
 
     /// 本地物理绝对路径
-    @Default('') String path,
+    @Default('') String absolutePath,
 
     /// 所选择的版本，游戏与文件夹同名，故为[selectedVersionFolderName]（所选版本的文件夹名）
     @Default('') String selectedVersionFolderName,
@@ -26,20 +26,20 @@ abstract class DotMinecraftFolder with _$DotMinecraftFolder {
   }) = _DotMinecraftFolder;
 
   Future<void> ensureStructureExists() async {
-    if (path.isEmpty) return;
+    if (absolutePath.isEmpty) return;
 
     // .minecraft 目录下所必须的文件夹
     final subFolders = ['assets', 'versions', 'libraries'];
 
     // 确保自身存在
-    final rootDir = Directory(path);
+    final rootDir = Directory(absolutePath);
     if (!await rootDir.exists()) {
       await rootDir.create(recursive: true);
     }
 
     // 创建所有子文件夹
     for (final sub in subFolders) {
-      final dir = Directory(p.join(path, sub));
+      final dir = Directory(p.join(absolutePath, sub));
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }

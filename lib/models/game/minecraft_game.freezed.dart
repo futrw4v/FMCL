@@ -17,8 +17,10 @@ mixin _$MinecraftGame {
 
 /// UI显示的名称
  String get label;/// 版本JSON内的原生ID
- String get id; dynamic get parentFolderPath;/// 真实的文件夹名字
- String get folderName; MinecraftVersionType get type; ModLoaderType get modLoaderType; String get assetsIndexId;// 留空为全局默认
+ String get id;// 所在的文件夹的名字
+ dynamic get parentFolderPath;/// 真实的文件夹名字
+ String get folderName; MinecraftVersionType get type; ModLoaderType get modLoaderType;// 资源索引 ID
+ String get assetsIndexId;// 留空为全局默认
  String get javaExecutablePath; String get mainClass;
 /// Create a copy of MinecraftGame
 /// with the given fields replaced by the non-null parameter values.
@@ -228,11 +230,13 @@ class _MinecraftGame extends MinecraftGame {
 @override final  String label;
 /// 版本JSON内的原生ID
 @override final  String id;
+// 所在的文件夹的名字
 @override final  dynamic parentFolderPath;
 /// 真实的文件夹名字
 @override final  String folderName;
 @override final  MinecraftVersionType type;
 @override final  ModLoaderType modLoaderType;
+// 资源索引 ID
 @override final  String assetsIndexId;
 // 留空为全局默认
 @override@JsonKey() final  String javaExecutablePath;

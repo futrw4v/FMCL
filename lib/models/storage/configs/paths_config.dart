@@ -24,7 +24,7 @@ abstract class PathsConfig with _$PathsConfig {
   DotMinecraftFolder? getFolderByPath(String targetPath) {
     if (targetPath.isEmpty) return null;
     try {
-      return paths.firstWhere((folder) => folder.path == targetPath);
+      return paths.firstWhere((folder) => folder.absolutePath == targetPath);
     } catch (_) {
       return null;
     }

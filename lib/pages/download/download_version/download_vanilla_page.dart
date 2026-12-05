@@ -235,7 +235,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
 
     final selectedFolder = StorageService.pathsConfig.selectedFolder;
     final game = selectedFolder?.selectedGame;
-    final gamePath = p.join(selectedFolder!.path,game?.folderName);
+    final gamePath = p.join(selectedFolder!.absolutePath,game?.folderName);
 
     List<Map<String, String>> downloadTasks = [];
     
@@ -521,7 +521,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     final newGame = MinecraftGame(
       id: widget.name,
       folderName: widget.name,
-      parentFolderPath: currentFolder.path,
+      parentFolderPath: currentFolder.absolutePath,
       type: MinecraftVersionType.release,
       modLoaderType: ModLoaderType.vanilla,
       assetsIndexId: assetIndexId ?? '',
@@ -532,7 +532,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     final updatedFolder = currentFolder.copyWith(versions: updatedVersions);
 
     final updatedPaths = StorageService.pathsConfig.paths.map((folder) {
-      return folder.path == currentFolder.path ? updatedFolder : folder;
+      return folder.absolutePath == currentFolder.absolutePath ? updatedFolder : folder;
     }).toList();
 
     await StorageService.pathsJson.update(

@@ -71,7 +71,7 @@ class FileManager {
       (await getApplicationSupportDirectory())
           .parent
           .parent
-          .path, // ★ 必须加 .path！
+          .path, 
       kAppNameAbb,
     );
 
