@@ -131,43 +131,85 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
       }
       final jsonString = await file.readAsString();
       final jsonData = jsonDecode(jsonString);
+
       // 提取assetIndex URL和ID
       if (jsonData['assetIndex'] != null) {
-        // 解析 URL
         if (jsonData['assetIndex']['url'] != null) {
           assetIndexURL = replaceWithMirror(jsonData['assetIndex']['url']);
         }
-        // 解析 ID
         if (jsonData['assetIndex']['id'] != null) {
           assetIndexId = jsonData['assetIndex']['id'];
         }
       }
+
       // 提取client URL
       if (jsonData['downloads'] != null &&
           jsonData['downloads']['client'] != null &&
           jsonData['downloads']['client']['url'] != null) {
         clientURL = replaceWithMirror(jsonData['downloads']['client']['url']);
       }
+
+      librariesPath.clear();
+      librariesURL.clear();
+
+      final currentOs = Platform.isWindows
+          ? 'windows'
+          : (Platform.isMacOS ? 'osx' : 'linux');
+
       // 提取libraries的path和URL
       if (jsonData['libraries'] != null && jsonData['libraries'] is List) {
         for (var lib in jsonData['libraries']) {
-          if (lib['downloads'] != null &&
-              lib['downloads']['artifact'] != null) {
-            final artifact = lib['downloads']['artifact'];
-            if (artifact['path'] != null) {
-              librariesPath.add(artifact['path']);
+          if (lib is! Map) continue;
+          final allowed = _isLibraryAllowedOnCurrentOs(lib['rules']);
+          final downloads = lib['downloads'];
+          if (downloads is! Map) continue;
+
+          // 普通 artifact 库
+          if (allowed) {
+            final artifact = downloads['artifact'];
+            if (artifact is Map) {
+              final path = artifact['path'];
+              final url = artifact['url'];
+              if (path is String &&
+                  path.isNotEmpty &&
+                  url is String &&
+                  url.isNotEmpty) {
+                librariesPath.add(path);
+                librariesURL.add(replaceWithMirror(url));
+              }
             }
-            if (artifact['url'] != null) {
-              // 替换URL为BMCLAPI镜像
-              librariesURL.add(replaceWithMirror(artifact['url']));
+          }
+
+          // 当前平台的 natives classifier 库
+          final natives = lib['natives'];
+          final classifiers = downloads['classifiers'];
+          if (allowed && natives is Map && classifiers is Map) {
+            final rawClassifier = natives[currentOs];
+            if (rawClassifier is String && rawClassifier.isNotEmpty) {
+              final classifierKey = rawClassifier.replaceAll('\${arch}', '64');
+              final nativeArtifact = classifiers[classifierKey];
+              if (nativeArtifact is Map) {
+                final nativePath = nativeArtifact['path'];
+                final nativeUrl = nativeArtifact['url'];
+                if (nativePath is String &&
+                    nativePath.isNotEmpty &&
+                    nativeUrl is String &&
+                    nativeUrl.isNotEmpty) {
+                  librariesPath.add(nativePath);
+                  librariesURL.add(replaceWithMirror(nativeUrl));
+                }
+              }
             }
           }
         }
+
         await LogUtil.log(
           '找到 ${librariesPath.length} 个库文件路径,找到 ${librariesURL.length} 个库文件URL',
           level: 'INFO',
         );
       }
+
+      if (!mounted) return;
       setState(() {
         _parseGameJson = true;
       });
@@ -333,7 +375,35 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     });
   }
 
-  // 提取LWJGL本地库文件的名称和路径
+  bool _isLibraryAllowedOnCurrentOs(dynamic rules) {
+    if (rules is! List || rules.isEmpty) return true;
+
+    final currentOs = Platform.isWindows
+        ? 'windows'
+        : (Platform.isMacOS ? 'osx' : 'linux');
+
+    bool allowed = false;
+    for (final rule in rules) {
+      if (rule is! Map) continue;
+      final action = rule['action'];
+      final os = rule['os'];
+
+      bool matchesOs = true;
+      if (os is Map && os['name'] is String) {
+        matchesOs = os['name'] == currentOs;
+      }
+
+      if (matchesOs) {
+        if (action == 'allow') {
+          allowed = true;
+        } else if (action == 'disallow') {
+          allowed = false;
+        }
+      }
+    }
+    return allowed;
+  }
+
   Future<void> _extractLwjglNativeLibrariesPath(
     String jsonFilePath,
     String gamePath,
@@ -342,78 +412,86 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     final pathsList = <String>[];
 
     final file = File(jsonFilePath);
-
     if (!await file.exists()) {
       await LogUtil.log('版本JSON文件不存在: $jsonFilePath', level: 'ERROR');
       await _showNotification('提取LWJGL本地库失败', '版本JSON文件不存在');
-
+      if (!mounted) return;
       setState(() {
         lwjglNativeNames = namesList;
         lwjglNativePaths = pathsList;
+        _extractedLwjglNativesPath = true;
       });
-
       return;
     }
 
     late final dynamic root;
-
     try {
       root = jsonDecode(await file.readAsString());
     } catch (e) {
       await LogUtil.log('JSON 解析失败: $e', level: 'ERROR');
       await _showNotification('提取LWJGL本地库失败', e.toString());
+      if (!mounted) return;
       setState(() {
         lwjglNativeNames = namesList;
         lwjglNativePaths = pathsList;
+        _extractedLwjglNativesPath = true;
       });
       return;
     }
 
     final libs = root is Map ? root['libraries'] : null;
-
     if (libs is! List) {
       await LogUtil.log('JSON中没有libraries字段或格式错误', level: 'ERROR');
       await _showNotification('提取LWJGL本地库失败', 'JSON中没有libraries字段或格式错误');
+      if (!mounted) return;
       setState(() {
         lwjglNativeNames = namesList;
         lwjglNativePaths = pathsList;
+        _extractedLwjglNativesPath = true;
       });
       return;
     }
 
+    const arch = '64';
+
     for (final item in libs) {
       if (item is! Map) continue;
+      if (!_isLibraryAllowedOnCurrentOs(item['rules'])) continue;
+
+      final natives = item['natives'];
       final downloads = item['downloads'];
-      if (downloads is! Map) continue;
-      final artifact = downloads['artifact'];
-      if (artifact is! Map) continue;
-      final path = artifact['path'];
-      if (path is! String || path.isEmpty) continue;
-      final fileName = path.split('/').last;
-      // 检查是否为所需的LWJGL库
-      if ((fileName.startsWith('lwjgl-') && fileName.contains('-natives-')) ||
-          (fileName.startsWith('lwjgl-freetype-') &&
-              fileName.contains('-natives-')) ||
-          (fileName.startsWith('lwjgl-glfw-') &&
-              fileName.contains('-natives-')) ||
-          (fileName.startsWith('lwjgl-jemalloc-') &&
-              fileName.contains('-natives-')) ||
-          (fileName.startsWith('lwjgl-openal-') &&
-              fileName.contains('-natives-')) ||
-          (fileName.startsWith('lwjgl-stb-') &&
-              fileName.contains('-natives-')) ||
-          fileName.startsWith('lwjgl-tinyfd')) {
-        namesList.add(fileName);
-        String nativePath = path.replaceAll('/', Platform.pathSeparator);
+      if (natives is! Map || downloads is! Map) continue;
 
-        final fullPath =
-            ('$gamePath${Platform.pathSeparator}libraries${Platform.pathSeparator}$nativePath');
+      final osClassifier = natives['windows'];
+      if (osClassifier is! String || osClassifier.isEmpty) continue;
 
-        pathsList.add(fullPath);
-        await LogUtil.log('找到LWJGL库: $fileName, 路径: $fullPath', level: 'INFO');
-      }
+      final resolvedClassifier = osClassifier.replaceAll('\${arch}', arch);
+      final classifiers = downloads['classifiers'];
+      if (classifiers is! Map) continue;
+
+      final nativeArtifact = classifiers[resolvedClassifier];
+      if (nativeArtifact is! Map) continue;
+
+      final relPath = nativeArtifact['path'];
+      if (relPath is! String || relPath.isEmpty) continue;
+
+      final fileName = relPath.split('/').last;
+      final nativeRelPath = relPath.replaceAll('/', Platform.pathSeparator);
+      final fullPath = p.join(gamePath, 'libraries', nativeRelPath);
+
+      namesList.add(fileName);
+      pathsList.add(fullPath);
+      await LogUtil.log(
+        '找到Windows Native库: $fileName, 路径: $fullPath',
+        level: 'INFO',
+      );
     }
-    await LogUtil.log('总共找到${namesList.length}个LWJGL本地库', level: 'INFO');
+
+    await LogUtil.log(
+      '总共找到 ${namesList.length} 个Windows Native库',
+      level: 'INFO',
+    );
+    if (!mounted) return;
     setState(() {
       lwjglNativeNames = namesList;
       lwjglNativePaths = pathsList;
@@ -426,7 +504,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
     if (lwjglNativePaths.isEmpty || lwjglNativeNames.isEmpty) {
       await LogUtil.log('没有找到LWJGL本地库,跳过提取', level: 'WARNING');
       setState(() {
-        _extractedLwjglNativesPath = true;
+        _extractedLwjglNatives = true;
       });
       return;
     }
@@ -660,10 +738,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
         await _downloadAssets(dotMinecraftPath);
 
         // 提取LWJGL本地库路径
-        await _extractLwjglNativeLibrariesPath(
-          versionJsonPath,
-          dotMinecraftPath,
-        );
+        await _extractLwjglNativeLibrariesPath(versionJsonPath, gameFolderPath);
 
         // 提取LWJGL Natives
         await _extractLwjglNatives(gameFolderPath);
@@ -735,7 +810,7 @@ class DownloadVanillaPageState extends State<DownloadVanillaPage> {
               ),
             ),
           ],
-          if (_parseAssetJson) ...[
+          if (_parseGameJson) ...[
             AppCard(
               child: Column(
                 children: [
