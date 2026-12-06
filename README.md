@@ -9,7 +9,7 @@
 </p>
 
 <p align="center"> 
-  <img src="https://img.shields.io/badge/3.41.6-1?logo=flutter&logoColor=white&style=for-the-badge&label=Flutter"> 
+  <img src="https://img.shields.io/badge/3.50.2-1?logo=flutter&logoColor=white&style=for-the-badge&label=Flutter"> 
   <img src="https://img.shields.io/badge/Dart-1?logo=dart&logoColor=white&style=for-the-badge&label=language"> 
 </p>
 

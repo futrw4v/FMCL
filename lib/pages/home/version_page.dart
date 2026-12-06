@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/models/storage/configs/minecraft_folders_config.dart';
 import 'package:fmcl/storage/extensions/paths_storage_ext.dart';

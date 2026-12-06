@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' hide LicensePage;
+import 'package:material_ui/material_ui.dart' hide LicensePage;
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/widgets/app_card.dart';
 import 'package:url_launcher/url_launcher.dart';

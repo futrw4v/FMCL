@@ -6,7 +6,7 @@ on:
       - main
 
 env:
-  FLUTTER_VERSION: '3.41.6'
+  FLUTTER_VERSION: '3.50.2'
 
 jobs:
   build-windows:

@@ -1,5 +1,5 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/models/game/minecraft_version.dart';
 import 'package:fmcl/pages/download/download_version/download_vanilla_page.dart';
