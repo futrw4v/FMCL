@@ -14,13 +14,11 @@
 
 ### 提交 Pull Request
 
-欢迎直接提交 Pull Request：
-
 1. Fork 本仓库
-2. 创建新的开发分支：
-
+2. 基于最新的 main 分支创建开发分支（例如 `feat/add-theme` 或 `fix/login-bug`）：
 ```bash
-git checkout -b feature/your-feature
+git checkout main && git pull
+git checkout -b <type>/<name>
 ```
 3. 提交你的修改并编写规范的 Commit 信息
 4. 推送到你的 Fork 仓库
@@ -69,64 +67,3 @@ $env:FLUTTER_STORAGE_BASE_URL="https://storage.flutter-io.cn"
 ```
 
 ---
-
-## 数据存储 (Shared Preferences)
-应用使用 Shared Preferences 来实现本地持久化存储，以下为具体的键值
-
-### 1. 全局及软件配置
-| 键 | 值 | 类型 |
-| -- | -- |-- |
-| themeColor | 自定义主题颜色 | int |
-| themeMode | 是否跟随深色 | string |
-| autoClearLog | 是否自动清理日志 | bool |
-| logLevel | 日志等级(0:INFO, 1:WARNING, 2:ERROR) | int |
-| SelectedAccountName | 选择的账号名称 | string |
-| SelectedAccountType | 选择的账号类型(0:离线, 1:正版, 2:外置) | string |
-| SelectedPath | 选择的文件夹 | string |
-| SelectedGame | 选择的版本 | string |
-| offline_accounts_list | 离线账号列表 | list(string) |
-| online_accounts_list | 在线账号列表 | list(string) |
-| external_accounts_list | 外置账号列表 | list(string) |
-| PathList | 游戏文件夹列表 | list(string) |
-| Path_$name | 版本路径 | string |
-| Game_$name | 版本列表 | list(string) |
-| javaSelectedPath | 所选Java路径 | string |
-| javaRuntimes | Java运行时列表（以JSON格式存储） | string |
-
-### 2. 用户账号
-账号详细数据以特定格式的列表 `list(string)` 存储，键名为 `[账号类型]_account_$name`（其中 `$name` 为账户名）
-
-#### 离线账号 (`offline_account_$name`)
-| 序号 | 值 |
-| -- | -- |
-| 0 | 登录模式(0) |
-| 1 | 生成UUID |
-| 2 | 是否启用自定义UUID(1启用,0禁用) |
-| 3 | 自定义UUID |
-
-#### 正版登录账号 (`online_account_$name`)
-| 序号 | 值 |
-| -- | -- |
-| 0 | 登录模式(1) |
-| 1 | UUID |
-| 2 | refreshToken |
-
-#### 外置登录账号 (`external_account_$name`)
-| 序号 | 值 |
-| -- | -- |
-| 0 | 登录模式(2) |
-| 1 | UUID |
-| 2 | 验证服务器URL |
-| 3 | 服务器用户名 |
-| 4 | 服务器密码 |
-| 5 | accessToken |
-| 6 | clientToken |
-
-### 3.特定游戏版本配置 (`Config_${path}_$game`)
-| 序号 | 值 |
-| -- | -- |
-| 0 | xmx |
-| 1 | 是否启用全屏(1启用,0禁用) |
-| 2 | 游戏宽度 |
-| 3 | 游戏高度 |
-| 4 | 模组加载器 |
