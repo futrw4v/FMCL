@@ -272,16 +272,16 @@ class JavaPageState extends State<JavaPage> {
   ///
   Future<void> _pickAndAddJavaRuntime() async {
     // 打开FilePicker
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       dialogTitle: '选择Java路径',
-      type: FileType.custom,
-      allowedExtensions: Platform.isWindows ? ['exe'] : [],
+      type: Platform.isWindows ? FileType.custom : FileType.any,
+      allowedExtensions: Platform.isWindows ? ['exe'] : null,
     );
 
     if (!mounted) return;
 
     // 未选择文件
-    if (result == null) {
+    if (file == null || file.path == null) {
       showCustomDialog(
         context: context,
         title: '提示',
@@ -301,7 +301,6 @@ class JavaPageState extends State<JavaPage> {
     }
 
     // 读取选择的文件的信息
-    final file = result.files.single;
     final fileName = file.name.toLowerCase();
     final validNames = Platform.isWindows
         ? ['java.exe', 'javaw.exe']

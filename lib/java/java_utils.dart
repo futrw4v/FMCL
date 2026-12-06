@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:fmcl/utils/log_util.dart';
+
 import 'package:fmcl/models/java/java_info.dart';
 import 'package:fmcl/models/java/java_runtime.dart';
+import 'package:fmcl/utils/log_util.dart';
 import 'package:win32_registry/win32_registry.dart';
 
 class JavaUtils {
@@ -82,7 +83,7 @@ class JavaUtils {
 
     // 在Windows下通过注册表搜索
     if (Platform.isWindows) {
-      final rootKeys = [RegistryHive.currentUser, RegistryHive.localMachine];
+      final rootKeys = [CURRENT_USER, LOCAL_MACHINE];
 
       // 大部分的注册表路径
       const paths = [
@@ -105,50 +106,40 @@ class JavaUtils {
           RegistryKey? key;
 
           try {
-            key = Registry.openPath(root, path: path);
+            key = root.open(
+              path,
+              config: const RegistryOpenConfig(access: RegistryAccess.read),
+            );
 
-            // 枚举所有版本子键
-            for (final versionKeyName in key.subkeyNames) {
-              if (versionKeyName == 'null') continue;
+            for (final versionKeyName in key.keys) {
+              if (versionKeyName == 'null' || versionKeyName.isEmpty) continue;
 
               RegistryKey? versionKey;
 
               try {
-                versionKey = Registry.openPath(
-                  root,
-                  path: '$path\\$versionKeyName',
-                  desiredAccessRights: AccessRights.readOnly,
+                versionKey = key.open(
+                  versionKeyName,
+                  config: const RegistryOpenConfig(access: RegistryAccess.read),
                 );
 
-                // 读取路径
-                String? javaHome;
-                try {
-                  javaHome = versionKey.getStringValue('JavaHome');
-                } catch (_) {}
-
-                String? installationPath;
-                try {
-                  installationPath = versionKey.getStringValue(
-                    'InstallationPath',
-                  );
-                } catch (_) {}
-
+                final javaHome = versionKey.getString('JavaHome');
+                final installationPath = versionKey.getString(
+                  'InstallationPath',
+                );
                 final javaPath = javaHome ?? installationPath;
 
                 if (javaPath != null && javaPath.isNotEmpty) {
                   candidates.add(Directory(javaPath));
                 }
               } catch (_) {
-                // 键不存在或无权限，跳过
+                // 子键不存在或无权限，跳过
               } finally {
-                // 确保键被关闭
                 versionKey?.close();
               }
             }
-          } catch (e) {
-            // 键不存在或无权限，跳过
+          } catch (_) {
+            // 根路径不存在或无权限，跳过
           } finally {
-            // 确保键被关闭
             key?.close();
           }
         }

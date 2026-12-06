@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/java/java_service.dart';
 import 'package:fmcl/models/storage/configs/settings_config.dart';
@@ -9,6 +8,7 @@ import 'package:fmcl/pages/home/main_start_page.dart';
 import 'package:fmcl/storage/json_storage.dart';
 import 'package:fmcl/storage/storage_service.dart';
 import 'package:fmcl/utils/log_util.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
@@ -46,7 +46,8 @@ void main() async {
 
 // 初始化窗口
 Future<void> initWindow() async {
-  await windowManager.ensureInitialized();
+  final window = WindowManager.instance.getCurrent();
+  if (window == null) return;
 
   double screenWidth = 1280.0;
   double screenHeight = 720.0;
@@ -68,17 +69,13 @@ Future<void> initWindow() async {
   double windowHeight = (screenHeight * 0.67).clamp(minHeight, 787.5);
 
   // 设置窗口
-  WindowOptions windowOptions = WindowOptions(
-    size: Size(windowWidth, windowHeight),
-    minimumSize: Size(minWidth, minHeight),
-    center: true,
-    title: "$kAppName v$gAppVersion ($gAppBuildNumber)",
-  );
+  window.title = "$kAppName v$gAppVersion ($gAppBuildNumber)";
+  window.minimumSize = Size(minWidth, minHeight).toNative();
+  window.setSize(Size(windowWidth, windowHeight).toNative(), false);
 
-  windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  window.center();
+  window.show();
+  window.focus();
 }
 
 // 软件版本
