@@ -1,0 +1,323 @@
+name: Flutter 构建
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      skip_release:
+        description: '不创建 Release'
+        required: false
+        default: true
+        type: boolean
+
+env:
+  FLUTTER_VERSION: '3.41.6'
+
+jobs:
+  build-windows:
+    name: 构建 Windows
+    runs-on: windows-latest
+    steps:
+      - name: 签出代码
+        uses: actions/checkout@v6
+      - name: 配置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      - name: 构建 Windows 版本
+        run: flutter build windows --release
+      - name: 打包 Windows 构建产物
+        shell: pwsh
+        run: |
+          $VERSION = (Select-String -Path pubspec.yaml -Pattern '^version:' | ForEach-Object { $_.Line -replace 'version:\s*', '' -replace '\+.*', '' }).Trim()
+          $SHORT_SHA = "${{ github.sha }}".Substring(0, 7)
+          Write-Host "VERSION=$VERSION, SHORT_SHA=$SHORT_SHA"
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "FMCL-Windows-$VERSION-$SHORT_SHA-x64.zip"
+      - name: 使用 Inno Setup 创建 Windows 安装程序
+        shell: pwsh
+        run: |
+          $VERSION = (Select-String -Path pubspec.yaml -Pattern '^version:' | ForEach-Object { $_.Line -replace 'version:\s*', '' -replace '\+.*', '' }).Trim()
+          $SHORT_SHA = "${{ github.sha }}".Substring(0, 7)
+          Write-Host "VERSION=$VERSION, SHORT_SHA=$SHORT_SHA"
+          Write-Host "Installing Inno Setup via Chocolatey..."
+          choco install innosetup -y --no-progress
+          Write-Host "Inno Setup installed"
+          $isccPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $isccPath)) {
+            Write-Host "ISCC not at default path, searching..."
+            $found = Get-ChildItem -Path "C:\Program Files (x86)" -Recurse -Filter "ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $isccPath = $found.FullName }
+          }
+          if (-not (Test-Path $isccPath)) {
+            throw "ISCC.exe not found after Chocolatey install"
+          }
+          Write-Host "Found ISCC at: $isccPath"
+          $issContent = "[Setup]`n"
+          $issContent += "AppName=FMCL`n"
+          $issContent += "AppVersion=$VERSION`n"
+          $issContent += "DefaultDirName={autopf}\FMCL`n"
+          $issContent += "DefaultGroupName=FMCL`n"
+          $issContent += "OutputDir=.`n"
+          $issContent += "OutputBaseFilename=FMCL-Windows-$VERSION-$SHORT_SHA-x64-setup`n"
+          $issContent += "Compression=lzma2`n"
+          $issContent += "SolidCompression=yes`n"
+          $issContent += "ArchitecturesAllowed=x64compatible`n"
+          $issContent += "ArchitecturesInstallIn64BitMode=x64compatible`n"
+          $issContent += "`n"
+          $issContent += "[Files]`n"
+          $issContent += "Source: `"build\windows\x64\runner\Release\*`"; DestDir: `"{app}`"; Flags: ignoreversion recursesubdirs`n"
+          $issContent += "`n"
+          $issContent += "[Icons]`n"
+          $issContent += "Name: `"{group}\FMCL`"; Filename: `"{app}\fmcl.exe`"`n"
+          $issContent += "Name: `"{commondesktop}\FMCL`"; Filename: `"{app}\fmcl.exe`"`n"
+          $issContent += "`n"
+          $issContent += "[Run]`n"
+          $issContent += "Filename: `"{app}\fmcl.exe`"; Description: `"Launch FMCL`"; Flags: nowait postinstall skipifsilent`n"
+          $issContent | Out-File -FilePath "setup.iss" -Encoding UTF8 -NoNewline
+          Write-Host "创建 setup.iss"
+          Write-Host "运行 ISCC.exe 创建安装程序..."
+          & "$isccPath" "setup.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC.exe failed with exit code $LASTEXITCODE"
+          }
+          Write-Host "安装程序创建成功"
+      - name: 上传 Windows 构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-${{ github.sha }}
+          path: |
+            FMCL-Windows-*-x64.zip
+            FMCL-Windows-*-x64-setup.exe
+          retention-days: 7
+
+  build-linux-x64:
+    name: 构建 Linux (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 签出代码
+        uses: actions/checkout@v6
+      - name: 配置 Linux (x64)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - name: 配置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      - name: 构建 Linux (x64) 版本
+        run: flutter build linux --release
+      - name: 安装打包工具
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2 zip
+      - name: 打包 Linux (x64) 构建产物
+        run: |
+          set -e
+          VERSION=$(grep "^version:" pubspec.yaml | head -n1 | sed 's/.*version:[[:space:]]*//; s/+.*//; s/^[[:space:]]*//; s/[[:space:]]*$//')
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUNDLE_DIR=build/linux/x64/release/bundle
+          cd $BUNDLE_DIR && zip -r "$GITHUB_WORKSPACE/FMCL-Linux-${VERSION}-${SHORT_SHA}-x64.zip" . && cd "$GITHUB_WORKSPACE"
+          mkdir -p deb_pkg/DEBIAN
+          mkdir -p deb_pkg/usr/bin
+          mkdir -p deb_pkg/usr/share/applications
+          mkdir -p deb_pkg/usr/share/fmcl
+          cp -r $BUNDLE_DIR/* deb_pkg/usr/share/fmcl/
+          printf 'Package: fmcl\nVersion: %s\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: lxdklp\nDescription: FMCL Application\n' "$VERSION" > deb_pkg/DEBIAN/control
+          printf '#!/bin/bash\nexec /usr/share/fmcl/fmcl "$@"\n' > deb_pkg/usr/bin/fmcl
+          chmod +x deb_pkg/usr/bin/fmcl
+          printf '[Desktop Entry]\nName=FMCL\nExec=/usr/share/fmcl/fmcl\nType=Application\nCategories=Utility;\n' > deb_pkg/usr/share/applications/fmcl.desktop
+          dpkg-deb --build deb_pkg FMCL-Linux-${VERSION}-${SHORT_SHA}-x64.deb
+          mkdir -p AppDir/usr/bin
+          mkdir -p AppDir/usr/share/applications
+          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -r $BUNDLE_DIR/* AppDir/usr/bin/
+          if [ -f "assets/img/icon/icon.png" ]; then
+            cp assets/img/icon/icon.png AppDir/fmcl.png
+          else
+            touch AppDir/fmcl.png
+          fi
+          cp AppDir/fmcl.png AppDir/usr/share/icons/hicolor/256x256/apps/fmcl.png
+          printf '[Desktop Entry]\nName=FMCL\nExec=fmcl\nIcon=fmcl\nType=Application\nCategories=Utility;\n' > AppDir/fmcl.desktop
+          cp AppDir/fmcl.desktop AppDir/usr/share/applications/
+          printf '#!/bin/bash\nexec $APPDIR/usr/bin/fmcl "$@"\n' > AppDir/AppRun
+          chmod +x AppDir/AppRun
+          curl -L -o appimagetool https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir FMCL-Linux-${VERSION}-${SHORT_SHA}-x64.AppImage
+      - name: 上传 Linux (x64) 构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-x64-release-${{ github.sha }}
+          path: |
+            FMCL-Linux-*-x64.zip
+            FMCL-Linux-*-x64.deb
+            FMCL-Linux-*-x64.AppImage
+          retention-days: 7
+
+  build-linux-arm64:
+    name: 构建 Linux (arm64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: 签出代码
+        uses: actions/checkout@v6
+      - name: 配置 Linux (arm64)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libfuse2
+      - name: 配置 Flutter
+        run: |
+          set -e
+          echo "Cloning Flutter stable channel into $HOME/flutter"
+          git clone https://github.com/flutter/flutter.git -b stable --depth 1 $HOME/flutter
+          echo "$HOME/flutter/bin" >> $GITHUB_PATH
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter --version
+          flutter precache --linux
+      - name: 安装依赖
+        run: flutter pub get
+      - name: 构建 Linux (arm64) 版本
+        run: flutter build linux --release
+      - name: 安装打包工具
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2 zip
+      - name: 打包 Linux (arm64) 构建产物
+        run: |
+          set -e
+          VERSION=$(grep "^version:" pubspec.yaml | head -n1 | sed 's/.*version:[[:space:]]*//; s/+.*//; s/^[[:space:]]*//; s/[[:space:]]*$//')
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUNDLE_DIR=build/linux/arm64/release/bundle
+          cd $BUNDLE_DIR && zip -r "$GITHUB_WORKSPACE/FMCL-Linux-${VERSION}-${SHORT_SHA}-arm64.zip" . && cd "$GITHUB_WORKSPACE"
+          mkdir -p deb_pkg/DEBIAN
+          mkdir -p deb_pkg/usr/bin
+          mkdir -p deb_pkg/usr/share/applications
+          mkdir -p deb_pkg/usr/share/fmcl
+          cp -r $BUNDLE_DIR/* deb_pkg/usr/share/fmcl/
+          printf 'Package: fmcl\nVersion: %s\nSection: utils\nPriority: optional\nArchitecture: arm64\nMaintainer: lxdklp\nDescription: FMCL Application\n' "$VERSION" > deb_pkg/DEBIAN/control
+          printf '#!/bin/bash\nexec /usr/share/fmcl/fmcl "$@"\n' > deb_pkg/usr/bin/fmcl
+          chmod +x deb_pkg/usr/bin/fmcl
+          printf '[Desktop Entry]\nName=FMCL\nExec=/usr/share/fmcl/fmcl\nType=Application\nCategories=Utility;\n' > deb_pkg/usr/share/applications/fmcl.desktop
+          dpkg-deb --build deb_pkg FMCL-Linux-${VERSION}-${SHORT_SHA}-arm64.deb
+          mkdir -p AppDir/usr/bin
+          mkdir -p AppDir/usr/share/applications
+          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -r $BUNDLE_DIR/* AppDir/usr/bin/
+          if [ -f "assets/img/icon/icon.png" ]; then
+            cp assets/img/icon/icon.png AppDir/fmcl.png
+          else
+            touch AppDir/fmcl.png
+          fi
+          cp AppDir/fmcl.png AppDir/usr/share/icons/hicolor/256x256/apps/fmcl.png
+          printf '[Desktop Entry]\nName=FMCL\nExec=fmcl\nIcon=fmcl\nType=Application\nCategories=Utility;\n' > AppDir/fmcl.desktop
+          cp AppDir/fmcl.desktop AppDir/usr/share/applications/
+          printf '#!/bin/bash\nexec $APPDIR/usr/bin/fmcl "$@"\n' > AppDir/AppRun
+          chmod +x AppDir/AppRun
+          curl -L -o appimagetool https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-aarch64.AppImage
+          chmod +x appimagetool
+          ARCH=aarch64 ./appimagetool --appimage-extract-and-run AppDir FMCL-Linux-${VERSION}-${SHORT_SHA}-arm64.AppImage
+      - name: 上传 Linux (arm64) 构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64-release-${{ github.sha }}
+          path: |
+            FMCL-Linux-*-arm64.zip
+            FMCL-Linux-*-arm64.deb
+            FMCL-Linux-*-arm64.AppImage
+          retention-days: 7
+
+  build-macos:
+    name: 构建 macOS
+    runs-on: macos-latest
+    steps:
+      - name: 签出代码
+        uses: actions/checkout@v6
+      - name: 配置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      - name: 构建 macOS 版本
+        run: flutter build macos --release
+      - name: 创建 dmg 镜像
+        run: |
+          set -e
+          VERSION=$(grep "^version:" pubspec.yaml | head -n1 | sed 's/.*version:[[:space:]]*//; s/+.*//; s/^[[:space:]]*//; s/[[:space:]]*$//')
+          SHORT_SHA="${GITHUB_SHA::7}"
+          RELEASE_DIR="build/macos/Build/Products/Release"
+          echo "Looking for .app in: $RELEASE_DIR"
+          echo "Release dir contents:"
+          ls -la "$RELEASE_DIR" || true
+          APP_DIR=$(find "$RELEASE_DIR" -maxdepth 1 -name "*.app" -type d | head -n1)
+          if [ -z "$APP_DIR" ]; then
+            echo "No .app found via find. Trying known paths..."
+            if [ -d "$RELEASE_DIR/Runner.app" ]; then
+              APP_DIR="$RELEASE_DIR/Runner.app"
+            elif [ -d "$RELEASE_DIR/mcb.app" ]; then
+              APP_DIR="$RELEASE_DIR/fmcl.app"
+            elif [ -d "$RELEASE_DIR/FMCL.app" ]; then
+              APP_DIR="$RELEASE_DIR/FMCL.app"
+            else
+              echo "Unable to find .app to package. Failing step." >&2
+              exit 1
+            fi
+          fi
+          echo "Found app bundle: $APP_DIR"
+          APP_NAME=$(basename "$APP_DIR" .app)
+          OUT_NAME="FMCL-macOS-${VERSION}-${SHORT_SHA}.dmg"
+          echo "Creating DMG: $OUT_NAME"
+          DMG_STAGE="dmg_stage"
+          mkdir -p "$DMG_STAGE"
+          cp -R "$APP_DIR" "$DMG_STAGE/"
+          ln -s /Applications "$DMG_STAGE/Applications"
+          echo "DMG stage contents:"
+          ls -la "$DMG_STAGE"
+          hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGE" -ov -format UDZO "$OUT_NAME"
+          rm -rf "$DMG_STAGE"
+      - name: 上传 macOS 构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-release-${{ github.sha }}
+          path: FMCL-macOS-*.dmg
+          retention-days: 7
+
+  release:
+    name: 创建发布
+    needs: [build-windows, build-linux-x64, build-linux-arm64, build-macos]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && github.event.inputs.skip_release != 'true'
+    permissions:
+      contents: write
+    steps:
+      - name: 下载所有构建产物
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            artifacts/windows-release-${{ github.sha }}/FMCL-Windows-*.zip
+            artifacts/windows-release-${{ github.sha }}/FMCL-Windows-*-setup.exe
+            artifacts/linux-x64-release-${{ github.sha }}/FMCL-Linux-*-x64.zip
+            artifacts/linux-x64-release-${{ github.sha }}/FMCL-Linux-*-x64.deb
+            artifacts/linux-x64-release-${{ github.sha }}/FMCL-Linux-*-x64.AppImage
+            artifacts/linux-arm64-release-${{ github.sha }}/FMCL-Linux-*-arm64.zip
+            artifacts/linux-arm64-release-${{ github.sha }}/FMCL-Linux-*-arm64.deb
+            artifacts/linux-arm64-release-${{ github.sha }}/FMCL-Linux-*-arm64.AppImage
+            artifacts/macos-release-${{ github.sha }}/FMCL-macOS-*.dmg
+          draft: false
+          prerelease: false
+          generate_release_notes: true
