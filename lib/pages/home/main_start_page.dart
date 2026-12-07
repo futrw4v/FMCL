@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/java/java_service.dart';
+import 'package:fmcl/pages/accounts_page.dart';
 import 'package:fmcl/pages/download_page.dart';
 import 'package:fmcl/pages/home_page.dart' show HomePage;
 import 'package:fmcl/pages/setting_page.dart';
 import 'package:lazy_load_indexed_stack/lazy_load_indexed_stack.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class MainStartPage extends StatefulWidget {
@@ -21,12 +22,29 @@ class MainStartPageState extends State<MainStartPage>
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
 
+  final List<NavigationRailDestination> _railDestinations = const [
+    NavigationRailDestination(icon: Icon(Icons.play_arrow), label: Text('启动')),
+    NavigationRailDestination(icon: Icon(Icons.download), label: Text('下载')),
+    NavigationRailDestination(icon: Icon(Icons.settings), label: Text('设置')),
+  ];
+
+  int get _accountPageIndex => _railDestinations.length;
+
   // 使页面仅被初始化一次
   final List<Widget> _mainPages = const [
     HomePage(),
     DownloadPage(),
     SettingPage(),
+    AccountsPage(),
   ];
+
+  void _switchPage(int index) {
+    if (index == _selectedIndex || index < 0 || index >= _mainPages.length) {
+      return;
+    }
+    setState(() => _selectedIndex = index);
+    _animationController.forward(from: 0.0);
+  }
 
   @override
   void initState() {
@@ -63,6 +81,8 @@ class MainStartPageState extends State<MainStartPage>
 
   @override
   Widget build(BuildContext context) {
+    const int railDestinationCount = 3;
+
     // 主界面内容
     Widget mainContent = FutureBuilder(
       future: JavaService.initFuture,
@@ -97,12 +117,20 @@ class MainStartPageState extends State<MainStartPage>
           });
         }
 
+        // 判断当前页面是否为账号页面
+        final bool isAccountsSelected = _selectedIndex == _accountPageIndex;
+
+        // 避免选择账号页面时数组越界的索引
+        final int? railSelectedIndex = _selectedIndex < railDestinationCount
+            ? _selectedIndex
+            : null;
+
         return Scaffold(
           appBar: AppBar(title: const Text(kAppName)),
           body: Row(
             children: [
               NavigationRail(
-                selectedIndex: _selectedIndex,
+                selectedIndex: railSelectedIndex,
                 onDestinationSelected: (int index) {
                   // 确保只在切换页面时更新
                   if (index != _selectedIndex) {
@@ -113,20 +141,20 @@ class MainStartPageState extends State<MainStartPage>
                   }
                 },
                 labelType: NavigationRailLabelType.all,
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.play_arrow),
-                    label: Text('启动'),
+                destinations: _railDestinations,
+                trailingAtBottom: true,
+                trailing: Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
+
+                  child: Tooltip(
+                    message: "账号",
+                    child: IconButton(
+                      isSelected: isAccountsSelected,
+                      onPressed: () => _switchPage(_accountPageIndex),
+                      icon: Icon(Icons.person, size: 28), // TODO: 用头像代替
+                    ),
                   ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.download),
-                    label: Text('下载'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.settings),
-                    label: Text('设置'),
-                  ),
-                ],
+                ),
               ),
 
               // 显示当前页面
