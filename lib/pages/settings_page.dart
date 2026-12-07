@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/models/page/navigation_drawer_item.dart';
 import 'package:fmcl/pages/settings/about_page.dart';
 import 'package:fmcl/pages/settings/java_page.dart';
 import 'package:fmcl/pages/settings/launcher_settings_page.dart';
 import 'package:fmcl/pages/settings/log_viewer_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SettingPage extends StatefulWidget {
   const SettingPage({super.key});
@@ -65,47 +65,35 @@ class SettingPageState extends State<SettingPage> {
             mainAxisAlignment: MainAxisAlignment.start,
 
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  border: Border(
-                    left: BorderSide(color: theme.dividerColor.withAlpha(100)),
-                  ),
-                ),
+              SizedBox(
+                width: sidebarWidth,
+                child: NavigationDrawer(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: (index) {
+                    if (_selectedIndex == index) return;
+                    // 移除当前上下文中的所有焦点，避免视觉残留
+                    FocusScope.of(context).unfocus();
 
-                // 用SizedBox包裹NavigationDrawer避免宽度过大
-                child: SizedBox(
-                  width: sidebarWidth,
-                  child: NavigationDrawer(
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: (index) {
-                      if (_selectedIndex == index) return;
-                      // 移除当前上下文中的所有焦点，避免视觉残留
-                      FocusScope.of(context).unfocus();
+                    setState(() {
+                      _selectedIndex = index;
+                    });
+                  },
 
-                      setState(() {
-                        _selectedIndex = index;
-                      });
-                    },
-
-                    children: [
-                      Padding(
-                        // 将文字与Destination对齐
-                        padding: const EdgeInsets.fromLTRB(
-                          kDefaultPadding * 1.5,
-                          kDefaultPadding,
-                          kDefaultPadding,
-                          kDefaultPadding,
-                        ),
-                        child: Text(
-                          '设置',
-                          style: theme.textTheme.headlineMedium,
-                        ),
+                  children: [
+                    Padding(
+                      // 将文字与Destination对齐
+                      padding: const EdgeInsets.fromLTRB(
+                        kDefaultPadding * 1.5,
+                        kDefaultPadding,
+                        kDefaultPadding,
+                        kDefaultPadding,
                       ),
+                      child: Text('设置', style: theme.textTheme.headlineMedium),
+                    ),
 
-                      // Destinations
-                      for (var item in _settingPageItems) item.destination,
-                    ],
-                  ),
+                    // Destinations
+                    for (var item in _settingPageItems) item.destination,
+                  ],
                 ),
               ),
 
