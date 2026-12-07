@@ -3,7 +3,7 @@ import 'package:fmcl/constants.dart';
 import 'package:fmcl/java/java_service.dart';
 import 'package:fmcl/pages/download_page.dart';
 import 'package:fmcl/pages/home_page.dart' show HomePage;
-import 'package:fmcl/pages/setting_page.dart';
+import 'package:fmcl/pages/settings_page.dart';
 import 'package:lazy_load_indexed_stack/lazy_load_indexed_stack.dart';
 import 'package:url_launcher/url_launcher.dart';
 

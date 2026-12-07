@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/java/java_service.dart';
 import 'package:fmcl/models/storage/configs/settings_config.dart';
-import 'package:fmcl/pages/home/main_start_page.dart';
+import 'package:fmcl/pages/main_start_page.dart';
 import 'package:fmcl/storage/json_storage.dart';
 import 'package:fmcl/storage/storage_service.dart';
 import 'package:fmcl/utils/log_util.dart';

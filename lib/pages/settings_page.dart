@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:fmcl/constants.dart';
 import 'package:fmcl/models/page/navigation_drawer_item.dart';
-import 'package:fmcl/pages/setting/about_page.dart';
-import 'package:fmcl/pages/setting/java_page.dart';
-import 'package:fmcl/pages/setting/launcher_settings_page.dart';
-import 'package:fmcl/pages/setting/log_viewer_page.dart';
+import 'package:fmcl/pages/settings/about_page.dart';
+import 'package:fmcl/pages/settings/java_page.dart';
+import 'package:fmcl/pages/settings/launcher_settings_page.dart';
+import 'package:fmcl/pages/settings/log_viewer_page.dart';
 
 class SettingPage extends StatefulWidget {
   const SettingPage({super.key});
