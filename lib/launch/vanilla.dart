@@ -143,7 +143,6 @@ Future<void> vanillaLauncher({
 
   // 账号信息
   String uuid = '';
-  String token = '';
 
   onProgress?.call('正在获取账号信息');
 
@@ -151,7 +150,6 @@ Future<void> vanillaLauncher({
   await selectedAccount.when(
     offline: (name, accountUuid, skin) async {
       uuid = accountUuid;
-      token = name;
       LogUtil.log('离线账号启动: $name (UUID: $uuid)', level: 'INFO');
     },
     microsoft: (name, uuid, skin, refreshToken) async {},
